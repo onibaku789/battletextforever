@@ -35,6 +35,36 @@ local function SentencePattern(fmt)
     return "^" .. p
 end
 
+-- An item link's quality (0 Poor .. 7 Heirloom): the game's newer links say it ("|cnIQ2:"), older
+-- ones by their colour; else the item's own, if the game has it. nil when none of those knows.
+local QUALITY_BY_COLOR = { ["9d9d9d"] = 0, ffffff = 1, ["1eff00"] = 2, ["0070dd"] = 3, a335ee = 4, ff8000 = 5,
+    e6cc80 = 6, ["00ccff"] = 7 }
+function BT.LinkQuality(link, id)
+    local q = tonumber(link:match("^|cnIQ(%d+):"))
+    if q then return q end
+    local hex = link:match("^|c%x%x(%x%x%x%x%x%x)")
+    q = hex and QUALITY_BY_COLOR[hex:lower()]
+    if q then return q end
+    if id and C_Item and C_Item.GetItemQualityByID then
+        local ok, quality = pcall(C_Item.GetItemQualityByID, id)
+        if ok and not IsSecret(quality) and type(quality) == "number" then return quality end
+    end
+end
+
+-- Loot of at least the "Minimum quality" (Notifications tab) shows. Quest items always do, and
+-- an item whose quality can't be told does too (better one line too many than a missed epic).
+local QUEST_ITEM_CLASS = 12   -- (Enum.ItemClass.Questitem)
+function BT:LootShown(link, id)
+    local least = tonumber(self.db.lootQuality) or 0
+    if least <= 0 then return true end
+    if id and C_Item and C_Item.GetItemInfoInstant then
+        local ok, _, _, _, _, _, classID = pcall(C_Item.GetItemInfoInstant, id)
+        if ok and not IsSecret(classID) and classID == QUEST_ITEM_CLASS then return true end
+    end
+    local q = BT.LinkQuality(link, id)
+    return q == nil or q >= least
+end
+
 -- "You receive loot: [Linen Cloth]x2." -> "+2 [Linen Cloth]"
 local LOOT_KEYS = { "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF",
     "LOOT_ITEM_CREATED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF" }
@@ -59,8 +89,9 @@ function BT:OnLoot(message)
     local link = message:match("(|c[^|]*|Hitem:.-|h.-|h|r)") or message:match("(|Hitem:.-|h.-|h)")
     if not link then return end
     local count = tonumber(message:match("|h|r?x(%d+)")) or 1
-    local icon = ""
     local id = tonumber(link:match("|Hitem:(%d+)"))
+    if not self:LootShown(link, id) then return end
+    local icon = ""
     if id and self.db.nIcons and C_Item and C_Item.GetItemIconByID then
         local ok, tex = pcall(C_Item.GetItemIconByID, id)
         if ok and not IsSecret(tex) and tex then icon = self:IconTag(tex) end

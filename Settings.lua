@@ -230,7 +230,7 @@ end
 BT.RANGES = {
     fontSize = { 10, 40 }, critScale = { 100, 250 }, scrollTime = { 1, 6 }, height = { 100, 500 },
     tickMerge = { 0, 3 }, minDamage = { 0, 500 }, minHeal = { 0, 500 }, minCrit = { 0, 1000 },
-    lowManaAt = { 10, 60 }, plateX = { -150, 150 }, plateY = { -60, 150 },
+    lowManaAt = { 10, 60 }, lootQuality = { 0, 4 }, plateX = { -150, 150 }, plateY = { -60, 150 },
 }
 for _, area in pairs(BT.AREAS) do
     BT.RANGES[area.prefix .. "Size"] = { 50, 200 }

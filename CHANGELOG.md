@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.49.0
+
+- **Pick which loot shows by quality.** On the Notifications tab, a new list beside Loot sets the lowest quality that shows: All items (as before), Common+, Uncommon+, Rare+ or Epic+. Pick Uncommon+ and only green, blue and purple items pop up, no more grey junk and cloth. Quest items always show, whatever you pick. (GitHub #53, thanks to Raisler84.)
+
 ## 1.48.2
 
 - **Wanding in a group no longer shows other players' hits as your auto attacks.** Each wand shot also counts as a swing in the game's swing timer, and BattleText let that swing stand for the next white hit on your target. If a party member (usually the tank) hit your target right after your shot, their hit showed as your auto attack, with your weapon's icon. A wand's shot is never a physical hit, so it no longer stands for one. Hunters' Auto Shot is unchanged. (GitHub #52, thanks to CaMo1369.)

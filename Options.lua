@@ -588,6 +588,17 @@ local function BuildHealing(p)
     AreaLook(p, -238, "heal", false, function() return BT:AreaUsed("heal") end, L["Nothing shows here (Layout tab)"])
 end
 
+-- The loot quality list: "All items", then each quality in its own colour, in the game's word for
+-- it, and "+" for "and better" ("Uncommon+" in green)
+local QUALITY_WORDS = { L["Common"], L["Uncommon"], L["Rare"], L["Epic"] }
+local QUALITY_HEX = { "ffffff", "1eff00", "0070dd", "a335ee" }
+local function QualityName(k)
+    if k == 0 then return L["All items"] end
+    local word = _G["ITEM_QUALITY" .. k .. "_DESC"]
+    if type(word) ~= "string" or word == "" then word = QUALITY_WORDS[k] or tostring(k) end
+    return "|cff" .. (QUALITY_HEX[k] or "ffffff") .. word .. "+|r"
+end
+
 local function BuildNotifications(p, refs)
     local card = Card(p, L["Show"], 0, 0, PAGE_W, 284)
     Setting(card, L["Combat"], 12, -30, "nCombat", L["+Combat and -Combat as you enter and leave a fight."])
@@ -598,7 +609,13 @@ local function BuildNotifications(p, refs)
         .. "own \"+XP\" goes, and with it all of the game's pop-up text in the world."])
     Setting(card, L["Reputation"], COL2, -56, "nRep", L["Reputation you gain or lose with a faction."])
     Setting(card, L["Honor"], 12, -82, "nHonor", L["Honor you gain."])
-    Setting(card, L["Loot"], COL2, -82, "nLoot", L["Items you loot, with how many."])
+    local loot = Setting(card, L["Loot"], COL2, -82, "nLoot", L["Items you loot, with how many."])
+    local lx, lw = AfterLabel(loot, COL2, COL2 + 118, COL2 + 244, 80)
+    refs.lootQualityDropdown = Dropdown(card, lx, -80, lw, { 0, 1, 2, 3, 4 }, QualityName, "lootQuality",
+        function(k) BT.db.lootQuality = k end,
+        L["Minimum quality: only loot of this quality or better shows. Uncommon+ shows green, blue and purple "
+        .. "items. Quest items always show."],
+        function() return BT.db.nLoot end)
     Setting(card, L["Money"], 12, -108, "nMoney", L["Money you loot or get."])
     Setting(card, L["Skill ups"], COL2, -108, "nSkill", L["A skill going up, like First Aid or a weapon skill."])
     Setting(card, L["Seals"], 12, -134, "nSeals",

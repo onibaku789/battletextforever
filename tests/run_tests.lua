@@ -4192,6 +4192,43 @@ fire("CHAT_MSG_LOOT", "You create: |cffffffff|Hitem:2840::::::::20:::::|h[Copper
 assertEq(last("notify"), "+1 |cffffffff|Hitem:2840::::::::20:::::|h[Copper Bar]|h|r", "something you made")
 fire("CHAT_MSG_LOOT", "Anduin receives loot: |cffffffff|Hitem:2589::::::::20:::::|h[Linen Cloth]|h|r.")
 assertEq(#lines("notify"), 3, "someone else's loot isn't shown")
+-- Minimum quality (GitHub #53): off (Poor) by default, so everything shows as before
+assertEq(BT.db.lootQuality, 0, "all loot shows by default")
+BT.db.lootQuality = 2   -- Uncommon: green and up
+clear()
+fire("CHAT_MSG_LOOT", "You receive loot: |cff9d9d9d|Hitem:3300::::::::20:::::|h[Rabbit's Foot]|h|r.")
+fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:2589::::::::20:::::|h[Linen Cloth]|h|rx2.")
+fire("CHAT_MSG_LOOT", "You receive loot: |cnIQ1:|Hitem:2589::::::::20:::::|h[Linen Cloth]|h|r.")
+assertEq(#lines("notify"), 0, "grey and white loot hidden at Uncommon (old and new link colours)")
+fire("CHAT_MSG_LOOT", "You receive loot: |cff1eff00|Hitem:9770::::::::20:::::|h[Green Boots]|h|r.")
+assertEq(last("notify"), "+1 |cff1eff00|Hitem:9770::::::::20:::::|h[Green Boots]|h|r", "green shows")
+fire("CHAT_MSG_LOOT", "You receive loot: |cnIQ4:|Hitem:9771::::::::20:::::|h[Epic Sword]|h|r.")
+assertEq(last("notify"), "+1 |cnIQ4:|Hitem:9771::::::::20:::::|h[Epic Sword]|h|r", "epic shows (newer link)")
+STATE.itemClass = { [5056] = 12 }
+fire("CHAT_MSG_LOOT", "You receive item: |cffffffff|Hitem:5056::::::::20:::::|h[Quest Thing]|h|r")
+assertEq(last("notify"), "+1 |cffffffff|Hitem:5056::::::::20:::::|h[Quest Thing]|h|r", "a white quest item still shows")
+STATE.itemClass = nil
+-- A link with no colour the addon knows: the game's own quality for the item, and shown if none
+STATE.itemQuality = { [7001] = 0, [7002] = 3 }
+do local before = #lines("notify")
+fire("CHAT_MSG_LOOT", "You receive loot: |cff123456|Hitem:7001::::::::20:::::|h[Odd Grey]|h|r.")
+assertEq(#lines("notify"), before, "unknown colour, the game says Poor: hidden")
+fire("CHAT_MSG_LOOT", "You receive loot: |cff123456|Hitem:7002::::::::20:::::|h[Odd Blue]|h|r.")
+fire("CHAT_MSG_LOOT", "You receive loot: |Hitem:7003::::::::20:::::|h[No Idea]|h.")
+assertEq(#lines("notify"), before + 2, "the game says Rare: shown; quality unknown: shown")
+STATE.itemQuality = nil
+BT.db.lootQuality = 4
+fire("CHAT_MSG_LOOT", "You receive loot: |cff0070dd|Hitem:9772::::::::20:::::|h[Blue Ring]|h|r.")
+assertEq(#lines("notify"), before + 2, "blue hidden at Epic")
+end
+BT.db.lootQuality = 0
+clear()
+fire("CHAT_MSG_LOOT", "You receive loot: |cff9d9d9d|Hitem:3300::::::::20:::::|h[Rabbit's Foot]|h|r.")
+assertEq(#lines("notify"), 1, "back to Poor: grey shows again")
+clear()
+fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:2589::::::::20:::::|h[Linen Cloth]|h|rx2.")
+fire("CHAT_MSG_LOOT", "You receive loot: |cnIQ1:|Hitem:2589::::::::20:::::|h[Linen Cloth]|h|r.")
+fire("CHAT_MSG_LOOT", "You create: |cffffffff|Hitem:2840::::::::20:::::|h[Copper Bar]|h|r.")
 -- Six things looted at once all fit, one under the other
 for i = 1, 6 do fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:" .. i .. "::::|h[Thing " .. i .. "]|h|r.") end
 closest = spacing("notify")
@@ -9273,6 +9310,28 @@ step("Spanish fits the options window (GitHub #42, Javat00), and card titles are
     for k in pairs(found) do rawset(L, k, nil) end
     BT.config = english
     clear()
+end)()
+
+step("Minimum quality list beside Loot (Notifications tab, GitHub #53)")
+;(function()
+    if not BT.config then BT:BuildConfig() end
+    local d = BT.config.lootQualityDropdown
+    assert(d, "the list is there")
+    assertEq(d.__pos[1], 270 + 118, "after the Loot label, like the kill sound list")
+    assert(d.__pos[1] + d.__size[1] <= ns.Theme.WINDOW.PAGE_W - 12, "inside the card")
+    assertEq(d:GetText(), "All items", "all loot by default")
+    d.Choose(2)
+    assertEq(BT.db.lootQuality, 2, "picking Uncommon saves it")
+    assertEq(d:GetText(), "|cff1eff00Uncommon+|r", "\"Uncommon+\" in green")
+    BT.db.nLoot = false
+    BT:RefreshConfig()
+    assert(d.disabled, "greyed out while Loot is off")
+    BT.db.nLoot, BT.db.lootQuality = true, 0
+    BT:RefreshConfig()
+    assert(not d.disabled, "and back on")
+    -- Shared settings text keeps it, in range
+    local t = assert(BT:ReadSettings("BTF1:" .. BT.Serialize({ lootQuality = 9 })))
+    assertEq(t.lootQuality, 4, "shared settings keep it in range (Epic at most)")
 end)()
 
 step("spell lists made again once in another language, if a name was missing at login (review L6)")

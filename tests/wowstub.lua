@@ -572,6 +572,11 @@ function GetShapeshiftFormInfo(i)
     return STATE.form.icon, true, true, STATE.form.spellId
 end
 C_Item = { GetItemIconByID = function(id) return 134000 + id end,
+    -- STATE.itemQuality[id], STATE.itemClass[id]: what the game knows of an item (nil: not loaded yet)
+    GetItemQualityByID = function(id) return (STATE.itemQuality or {})[id] end,
+    GetItemInfoInstant = function(id)
+        return id, "Type", "SubType", "", 134000 + id, (STATE.itemClass or {})[id] or 0, 0
+    end,
     -- STATE.weaponEnchants[slot]: a weapon's temporary enchants (0 main hand, 1 off hand), as the game lists them
     GetWeaponEnchantInfo = function(slot) return (STATE.weaponEnchants or {})[slot] or {} end }
 
