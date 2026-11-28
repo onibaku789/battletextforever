@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.49.1
+
+- **Korean translation updated.** The Korean text now covers everything up to 1.48, including Thrill of Adventure and the newer options. Only the new loot quality list from 1.49.0 is still in English. (GitHub #48, thanks to Jaemok.)
+
 ## 1.49.0
 
 - **Pick which loot shows by quality.** On the Notifications tab, a new list beside Loot sets the lowest quality that shows: All items (as before), Common+, Uncommon+, Rare+ or Epic+. Pick Uncommon+ and only green, blue and purple items pop up, no more grey junk and cloth. Quest items always show, whatever you pick. (GitHub #53, thanks to Raisler84.)
