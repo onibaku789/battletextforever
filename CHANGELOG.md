@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.48.0
+
+- **Heals on your pet show its name** (GitHub #49, thanks to Ethn91081). Mend Pet, Health Funnel or a bandage on your pet now shows as "+120 Mend Pet Fluffy", like heals on other players. If the game hides the name (in dungeons), the last name BattleText read for that pet is used. Turn it off with "Show who you healed" on the Healing tab.
+- **More Spanish** (GitHub #42, thanks to Javat00). The Healing tab's "Names over friendly players" option, its tooltip and its chat message are now in Spanish.
+
 ## 1.47.2
 
 - **Rake's bleed ticks show as Rake again, for the whole session.** Druids saw only Rake's first hit, and every bleed tick after it as a plain white hit (or not at all). The game sends no combat line for Rake's ticks on WoW Forever, so BattleText names them by their 3-second beat. But it also watches for games that do send those lines, and switches the beat off when it sees them. Thorns' and the Spiked Shell Band's lines (and Thrill of Adventure's), landing at the same moment as a Rake tick, were mistaken for Rake's own lines, so after a couple of fights the beat was switched off until you logged out or reloaded. Lines that belong to your shields, gear or heals no longer count, and any tick that arrives on its beat with no line behind it switches the beat back on.

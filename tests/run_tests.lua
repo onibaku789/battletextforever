@@ -1943,10 +1943,30 @@ STATE.pet, STATE.who.target = true, "pet"
 fire("UNIT_COMBAT", "target", "HEAL", "", 75, 2)
 assertEq(#lines("outgoing"), 2, "your pet under another name is left to its own event")
 STATE.who.target = "mobA"
+BT.petName = nil
 fire("UNIT_COMBAT", "pet", "HEAL", "", 75, 2)
-assertEq(last("outgoing"), "+75", "a heal on your pet")
+assertEq(last("outgoing"), "+75 |cffc9f7ccPet|r", "a heal on your pet (its name unread: \"Pet\")")
 fire("UNIT_COMBAT", "pet", "WOUND", "", 30, 1)
 assertEq(#lines("outgoing"), 3, "a hit on your pet isn't your hit")
+-- Mend Pet, Health Funnel, a bandage: the pet's name after the heal (GitHub #49)
+STATE.unit.pet = { name = "Fluffy" }
+Advance(0.1)
+fire("UNIT_COMBAT", "pet", "HEAL", "", 76, 2)
+assertEq(last("outgoing"), "+76 |cffc9f7ccFluffy|r", "a heal on your pet says its name")
+STATE.unit.pet.secretName = true
+Advance(0.1)
+fire("UNIT_COMBAT", "pet", "HEAL", "", 77, 2)
+assertEq(last("outgoing"), "+77 |cffc9f7ccFluffy|r", "a hidden pet name: the last one read")
+Advance(0.1)
+fire("UNIT_COMBAT", "pet", "HEAL", "", Secret(78), 2)
+assert(newest().text.__shown:find("|cffc9f7ccFluffy|r$"), "a hidden amount keeps the pet's name after it")
+STATE.unit.pet.secretName = nil
+BT.db.healWho = false
+Advance(0.1)
+fire("UNIT_COMBAT", "pet", "HEAL", "", 79, 2)
+assertEq(last("outgoing"), "+79", "no name with \"Show who you healed\" off")
+BT.db.healWho = true
+STATE.unit.pet, BT.petName = nil, nil
 STATE.pet = false
 clear()
 
@@ -7647,6 +7667,13 @@ do
         error("(the combat lines should be arriving here)")
     end
     STATE.unit.friend.guid = guidWas
+    -- Mend Pet from a line: the pet's name (GitHub #49)
+    STATE.pet, STATE.unit.pet, BT.petName = true, { name = "Fluffy" }, nil
+    local PET = "|Hunit:Pet-0-1-2-3-4-000002:Fluffy|hFluffy|h"
+    assert(log(ME .. "Your|h |Hspell:136:0:SPELL_PERIODIC_HEAL|h|cffffffffMend Pet|r|h |Haction:SPELL_PERIODIC_HEAL|h|cff7f7f7fhealed|r|h "
+        .. PET .. " |cffffffff40|r |cffffffffPhysical|r. "), "(the combat lines should be arriving here)")
+    assertEq(last("heal"), "+40 |cffc9f7ccFluffy|r", "a read heal on your pet, with its name")
+    STATE.pet, STATE.unit.pet, BT.petName = false, nil, nil
 end
 BT.db.healWho = false
 healedWho("target", "HEAL", "", 122, 2)

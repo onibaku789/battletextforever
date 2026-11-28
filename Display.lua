@@ -445,10 +445,14 @@ function BT:HealArea(areaKey)
 end
 
 -- " on Name" for a heal of yours on someone else, when the game lets the name
--- be read (it can hide it). Never for your pet or yourself.
+-- be read (it can hide it). Never for yourself. Your pet gets its name too (Mend Pet, Health
+-- Funnel, a bandage: GitHub #49), the last one read when the game hides it (PetName).
 function BT:HealedName(unit)
-    if not self.db.healWho or not unit or unit == "pet" then return "" end
-    if Flag(UnitIsUnit, unit, "player") or Flag(UnitIsUnit, unit, "pet") then return "" end
+    if not self.db.healWho or not unit then return "" end
+    if unit == "pet" or Flag(UnitIsUnit, unit, "pet") then
+        return " |cffc9f7cc" .. self:PetName() .. "|r"
+    end
+    if Flag(UnitIsUnit, unit, "player") then return "" end
     local ok, name = pcall(UnitName, unit)
     name = ok and Str(name)
     if not name or name == "" then return "" end
