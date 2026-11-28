@@ -1,0 +1,43 @@
+ 420.500  CAST 26573 Consecration
+ 420.980  hidden  |Ky1757|k
+ 421.011  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 421.011    nameplate2 (hidden amount): tick of Consecration
+ 421.387  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 421.511  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 421.660  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 421.660  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 421.660  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 421.660    nameplate1 (hidden amount): shield of Retribution Aura
+ 421.660    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 421.660    nameplate2 (hidden amount): shield of Retribution Aura
+ 421.660    nameplate2 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 421.799  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 421.799  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 421.799    nameplate1 (hidden amount): tick of Consecration (nothing else came for it)
+ 421.799    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 421.928  hidden  |Ky1757|k
+ 421.928  hidden  |Ky1758|k
+ 421.928  hidden  |Ky1749|k
+ 422.203  UNIT_COMBAT nameplate1 WOUND GLANCING (hidden amount) school 1
+ 422.203  UNIT_COMBAT target WOUND GLANCING (hidden amount) school 1: same hit, under another name
+ 422.203    nameplate1 (hidden amount): no line of yours with it
+ 422.425  SWING 0
+ 422.425  hidden  |Ky1759|k
+ 422.563  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 422.664  hidden  |Ky1760|k
+ 422.664  hidden  |Ky1758|k
+ 422.664  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 422.664  hidden  |Ky1757|k
+ 422.664  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 422.664  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 422.664  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 422.664  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 422.664    nameplate2 (hidden amount): tick of Consecration
+ 422.664    nameplate1 (hidden amount): tick of Consecration
+ 422.664    nameplate1 (hidden amount): tick of Consecration
+ 422.934  hidden  |Ky1761|k
+ 423.041  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 423.041    nameplate2 (hidden amount): tick of Consecration
+ 423.222  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 423.271  UNIT_COMBAT nameplate1 PARRY  (hidden amount) school 1
+ 423.271  UNIT_COMBAT target PARRY  (hidden amount) school 1: same hit, under another name

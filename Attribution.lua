@@ -68,6 +68,9 @@ end
 -- Sporid Cape), so each one a blow answers names one hit.
 function BT:ShieldsOn(h)
     if h.kind ~= "damage" then return nil end   -- (with "Damage shields" off it's still named, then hidden)
+    -- A damage shield's answer never crits: a critical hit is something else (xSky7, 1.49.3: a
+    -- melee crit named Retribution Aura)
+    if h.crit then return nil end
     local mask = Num(h.school)
     if not mask or mask == 1 then return nil end
     if not TargetsYou(h.unit) then return nil end
@@ -119,7 +122,9 @@ end
 
 -- A hit that may be your seal's (waiting for your swing) or your shield's (waiting for a blow on
 -- you): held up to SEAL_SWING_TIME, then shown as it is. Returns true if it's held.
-function BT:WaitForSwing(h)
+-- late: asked after the hit waited for a late line (WaitForLine), so a blow on you since the hit
+-- counts too (it came while the hit waited, and couldn't tell it then: Resolved)
+function BT:WaitForSwing(h, late)
     local seal = h.key and self:SealOn(h)
     local shields = self:ShieldsOn(h)
     local shield = shields and shields[1]
@@ -128,7 +133,7 @@ function BT:WaitForSwing(h)
     local blowNear = false
     if shield and not seal and not every then
         for _, b in ipairs(self.recentBlows or {}) do
-            if h.time - b.at >= 0 and h.time - b.at <= SHIELD_AFTER_BLOW then
+            if (h.time - b.at >= 0 or late) and h.time - b.at <= SHIELD_AFTER_BLOW then
                 blowNear = true
                 local fresh = Unanswered(shields, b.names)
                 if fresh then
@@ -165,7 +170,9 @@ function BT:WaitForSwing(h)
             end
         end
     end
-    if C_Timer and C_Timer.After then C_Timer.After(SEAL_SWING_TIME, over) else over() end
+    -- (late: it has waited some of that already)
+    local wait = late and math.max(0, SEAL_SWING_TIME - (GetTime() - h.time)) or SEAL_SWING_TIME
+    if C_Timer and C_Timer.After then C_Timer.After(wait, over) else over() end
     return true
 end
 
@@ -567,6 +574,11 @@ end
 local LINES_DRY_ACTS = 8
 local LINES_DRY_TIME = 20
 function BT:NoteAction(now)
+    -- (when your casts and swings were: a line in that moment is theirs, not a late tick's: WaitForLine)
+    local acts = self.actTimes or {}
+    self.actTimes = acts
+    if acts[#acts] ~= now then acts[#acts + 1] = now end
+    while #acts > 8 do table.remove(acts, 1) end
     if not self.hiddenSeen or not Flag(InCombatLockdown) then return end
     self.dryFrom = self.dryFrom or now
     self.dryActs = (self.dryActs or 0) + 1
@@ -1297,7 +1309,7 @@ end
 -- school that nothing else explains waits here for the proof.
 function BT:KnownShield(h)
     local mask = Num(h.school)
-    if h.kind ~= "damage" or not h.n or not mask then return nil end
+    if h.kind ~= "damage" or not h.n or not mask or h.crit then return nil end   -- (a shield never crits)
     for _, item in ipairs(self.itemShields or {}) do
         if item.school == mask and item.amount == h.n then return item end
     end
@@ -1717,15 +1729,28 @@ end
 -- came with no line: its line can come a frame or two late (issue #29: a Renew tick showed as "no
 -- line of yours with it", the next one was named). It waits LATE_LINE for one; a line that comes
 -- in that time vouches for it, else it's dropped as before.
+-- A damage tick of an area spell of yours waits AREA_LATE_LINE (xSky7's log, 1.47.2: Consecration's
+-- ticks on two mobs, their lines 0.27s behind them with no hit in that frame; the hits were taken
+-- for Retribution Aura's answers to the blows on the paladin). A line in the moment of a cast or a
+-- swing of yours is that one's, not the tick's. fallback: what's done with the hit when no line
+-- comes (alone, it may still be your damage shield's: LateShield).
 local LATE_LINE = 0.25
-function BT:WaitForLine(h)
+local AREA_LATE_LINE = 0.4
+function BT:WaitForLine(h, fallback)
     local dot = self:TickFor(h)
     local spell = dot or self:AreaFor(h)
     if not spell then return false end
+    local wait = h.kind == "damage" and AREA_LATE_LINE or LATE_LINE
+    local function acted(at)
+        for _, a in ipairs(BT.actTimes or {}) do
+            if a == at then return true end
+        end
+        return false
+    end
     local function over()
         local credits, found = BT.credits, nil
         for i = 1, #(credits or {}) do
-            if credits[i] > h.time and credits[i] - h.time <= LATE_LINE then found = i break end
+            if credits[i] > h.time and credits[i] - h.time <= wait and not acted(credits[i]) then found = i break end
         end
         local why
         if found then
@@ -1735,6 +1760,9 @@ function BT:WaitForLine(h)
                 dot.last = h.time
             end
             why = BT:ShowUnitHit(h, "tick", spell)
+            if not why and h.kind == "damage" then BT:NoteFought(h.key, h.time) end
+        elseif fallback then
+            return fallback()
         else
             why = "no line of yours with it"
         end
@@ -1743,8 +1771,20 @@ function BT:WaitForLine(h)
                 why or ("tick of " .. tostring(spell.name) .. ", its line late")), h.time)
         end
     end
-    if C_Timer and C_Timer.After then C_Timer.After(LATE_LINE, over) else over() end
+    -- (from the hit's own moment: it's worked out a frame or more after it came)
+    local left = math.max(0, wait - (GetTime() - h.time))
+    if C_Timer and C_Timer.After then C_Timer.After(left, over) else over() end
     return true
+end
+
+-- A hit that waited for a late line as your area spell's tick and got none: alone, your damage
+-- shield's answer (or your seal's) as before (WaitForSwing), else shown as it is
+function BT:LateShield(h)
+    if self:WaitForSwing(h, true) then return end
+    local why = self:ShowUnitHit(h, "hit", nil)
+    if self.db.debug then
+        self:Record(("  %s %s: %s"):format(h.unit, AmountText(h.amount), why or "no line came for it: shown"), h.time)
+    end
 end
 
 -- A channel of yours healing you (Penance with no friend or enemy targeted): a heal on you while it lasts
@@ -2445,10 +2485,16 @@ function BT:ResolveFrame(seq, first, last)
             local why
             -- (alone, your damage shield's hit stands on its own: "My actions" has no line for it.
             -- So does one that may be your shield's, still to be told by a blow on you: WaitForSwing.)
-            if not claimed and h.solo and (what == "shield" or (not spell and self:ShieldOn(h))) then
+            -- (but a hit of an area spell of yours still burning there may be its tick, its line
+            -- late: it waits for one first. xSky7's log, 1.47.2: Consecration's ticks named
+            -- Retribution Aura)
+            local areaLate = not claimed and not spell and h.kind == "damage" and self:AreaFor(h) ~= nil
+            local shieldMaybe = not claimed and h.solo and not spell and self:ShieldOn(h) ~= nil
+            if not claimed and h.solo and (what == "shield" or (shieldMaybe and not areaLate)) then
                 claimed = true
             end
-            if not claimed and healOfYours and h.kind == "heal" and self:WaitForLine(h) then
+            local fallback = shieldMaybe and function() BT:LateShield(h) end or nil
+            if not claimed and healOfYours and (h.kind == "heal" or areaLate) and self:WaitForLine(h, fallback) then
                 why = "waiting: its line may come late"
             elseif not claimed then
                 why = healOfYours and "no line of yours with it" or "no heal of yours with it"

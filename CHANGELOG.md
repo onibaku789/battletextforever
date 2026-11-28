@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.49.4
+
+- **Consecration no longer shows as Retribution Aura.** Tanking a pack in Consecration with Retribution Aura on, some Consecration ticks were named Retribution Aura. The game sometimes sends a tick's combat log line a split second after the damage, and in that gap the tick looked just like the aura hitting back. Now a Holy hit while your Consecration burns waits a moment for its line, and only counts as Retribution Aura if no line comes. (Thanks to xSky7.)
+- **Crits are never named Retribution Aura.** Damage shields like Retribution Aura and Thorns can't crit, so a critical hit is never taken for one any more.
+
 ## 1.49.3
 
 - **Big crits follow Right alignment.** With Outgoing set to Right (or Incoming set to Left), crits that hold in place started at the box's edge and ran the other way, out of the box and off the screen. Now they line up on the same edge as your other lines. The default sides are unchanged: there a crit still sits beside the scrolling lines, toward your character. (Thanks to xSky7.)

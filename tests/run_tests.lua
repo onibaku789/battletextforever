@@ -4131,6 +4131,98 @@ STATE.who = {}
 clear()
 end
 
+step("a thirteenth real fight: a paladin tanking in Consecration with Retribution Aura (xSky7)")
+-- tests/real_fight13.txt (1.47.2, xSky7's /btf report, every amount hidden). A paladin alone,
+-- Retribution Aura on, tanks two mobs in Consecration. At 421.660 Consecration ticks on both mobs
+-- with no line in that frame; three lines come 0.27s later (421.928), with no hit, for those two
+-- ticks and the one at 421.799. Until 1.49.4 the two hits were taken for Retribution Aura's answers
+-- to the blows on the paladin just before (421.387, 421.511). The first two lines (the cast, a line
+-- just ahead of the first tick) aren't in the report: added, as the game named that tick.
+do
+STATE.class = "PALADIN"
+STATE.spellNames[26573] = "Consecration"
+freshFight()
+BT.flying, BT.swings, BT.hands, BT.swungAt, BT.meleeAt, BT.unnamed, BT.actTimes = nil, nil, nil, nil, nil, nil, nil
+BT.recentBlows, BT.sealWait, BT.areaOn = nil, nil, nil
+STATE.buffs = { { name = "Retribution Aura", spellId = 10301 } }
+fire("PLAYER_REGEN_ENABLED")
+BT.db.debug, BT.recorded = true, {}
+replay("real_fight13.txt")
+Advance(3)
+local named = {}
+for _, r in ipairs(BT.recorded) do
+    local unit, what = r:match("^%s*[%d%.]+%s+(nameplate%d) %(hidden amount%): (.+)$")
+    if unit and not what:match("^waiting") then named[#named + 1] = unit .. " " .. what end
+end
+if os.getenv("DUMP") then for _, r in ipairs(BT.recorded) do io.stderr:write(r, "\n") end end
+BT.db.debug, BT.recorded = false, nil
+local text = table.concat(named, " / ")
+assertEq(text:find("Retribution Aura", 1, true), nil, "no Consecration tick is named Retribution Aura: " .. text)
+local ticks = 0
+for _, w in ipairs(named) do if w:find("Consecration", 1, true) then ticks = ticks + 1 end end
+assertEq(ticks, 8, "every Holy hit is Consecration's tick: " .. text)
+-- A blow on you and a Holy hit after it with no line, late or not: still the aura's answer
+BT.recorded, BT.db.debug = {}, true
+STATE.who.target = "mobA"
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-cons13", 26573)
+Advance(1)
+blow() Advance(0.1)
+fire("UNIT_COMBAT", "target", "WOUND", "", Secret(7), 2)
+Advance(0.5)
+hidden(40)   -- (a line too late for it)
+Advance(1.5)
+local why
+for _, r in ipairs(BT.recorded) do why = r:match("target %\(hidden amount%\): (shield of .+)$") or why end
+assertEq(why, "shield of Retribution Aura", "no line came for it: the aura's answer")
+-- A critical Holy hit right after a blow is never the aura's (xSky7: a 194 crit named Retribution Aura)
+BT.recorded = {}
+Advance(9)
+blow() Advance(0.1)
+fire("UNIT_COMBAT", "target", "WOUND", "CRITICAL", Secret(194), 2)
+Advance(1.5)
+why = nil
+local shielded = false
+for _, r in ipairs(BT.recorded) do
+    local w = r:match("target %\(hidden amount%\): (.+)$")
+    if w and w:find("Retribution Aura", 1, true) then shielded = true end
+    if w and not w:match("^waiting") then why = w end
+end
+assertEq(shielded, false, "a crit isn't a damage shield's: " .. tostring(why))
+-- Consecration burning, a blow on you, a Holy hit with no line, then a swing of yours with its
+-- line: that line is the swing's, not a late one for the hit (still the aura's answer)
+BT.recorded = {}
+Advance(5)
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-cons13b", 26573)
+Advance(1)
+blow() Advance(0.1)
+fire("UNIT_COMBAT", "target", "WOUND", "", Secret(7), 2)
+Advance(0.2)
+fire("PLAYER_SWING", 2.4, 0) hidden(41)
+Advance(1.5)
+why = nil
+for _, r in ipairs(BT.recorded) do why = r:match("target %\(hidden amount%\): (shield of .+)$") or why end
+assertEq(why, "shield of Retribution Aura", "a swing's line isn't the hit's")
+-- the blow coming just after the hit, while it waited for a line: still the aura's answer
+BT.recorded = {}
+Advance(1)
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-cons13c", 26573)
+Advance(1)
+fire("UNIT_COMBAT", "target", "WOUND", "", Secret(7), 2)
+Advance(0.2)
+blow()
+Advance(1.5)
+why = nil
+for _, r in ipairs(BT.recorded) do why = r:match("target %\(hidden amount%\): (shield of .+)$") or why end
+assertEq(why, "shield of Retribution Aura", "a blow while it waited: the aura's answer")
+BT.db.debug, BT.recorded = false, nil
+STATE.buffs = {}
+fire("PLAYER_REGEN_ENABLED")
+BT.areaOn, BT.recentBlows, BT.sealWait = nil, nil, nil
+STATE.class = "DRUID"
+STATE.who = {}
+clear()
+end
+
 step("lines scroll, keep their distance and go away")
 log(hit("Claw", 16827, 50))
 log(hit("Bite", 17253, 60))
