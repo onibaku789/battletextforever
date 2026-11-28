@@ -150,7 +150,9 @@ function BT:WaitForSwing(h, late)
     -- Every shield you're known to wear has answered the blows just before: this hit is
     -- something else's, shown as it is. Until 1.28.4 it was named after the first shield again
     -- (GitHub #25: Sporid Cape, unknown on a Russian client, named Lightning Shield).
-    if blowNear then return self:AreaInstead(h) end
+    -- (late: a blow still to come may be this hit's: it waits for one, as below. Until 1.49.5 it was
+    -- named the area spell's tick at once, when the blow just before was another mob's: xSky7's log)
+    if blowNear and not late then return self:AreaInstead(h) end
     if not seal and not shield and not every then return false end
     self.sealWait = self.sealWait or {}
     local entry = { h = h, seal = seal and { id = seal.id, name = seal.name }, shield = shield, shields = shields,
@@ -1681,6 +1683,19 @@ end
 -- A spell that keeps hitting (AREA_SPELLS) started: from your cast, or from a channel starting.
 -- One of each at a time (cast again, it starts again). A channel's end comes from the game
 -- when it can be read (UnitChannelInfo), else the longest it lasts; StopArea ends it early.
+-- Area spells that hit each mob in them once a beat, counted from the cast, the first a beat after it
+-- (xSky7's logs, 1.49.4: Consecration's ticks came 1.015, 2.033, 3.042, 3.988, 4.990, 5.991, 7.010
+-- and 8.025s after its cast, none in the cast's frame; Retribution Aura's answers between them, 0.2s
+-- or more off the beat, were named Consecration). By the first rank's ID: seconds a beat.
+local AREA_BEATS = { [26573] = 1 }
+local BEAT_SLACK = 0.12
+-- Whether a hit at this time can be the area spell's tick, by its beat (no beat known: any time)
+local function OnAreaBeat(a, at)
+    if not a.beat then return true end
+    local since = at - a.at
+    local k = math.floor(since / a.beat + 0.5)
+    return k >= 1 and math.abs(since - k * a.beat) <= BEAT_SLACK
+end
 function BT:StartArea(name, id)
     local spell = self.areaSpells[name]
     if not spell then return end
@@ -1707,7 +1722,7 @@ function BT:StartArea(name, id)
     end
     self.areaOn = self.areaOn or {}
     self.areaOn[name] = { id = id or spell.id, name = name, school = spell.school, at = now, ends = ends + AREA_SLACK,
-        key = key, heal = heal, single = single, onSelf = onSelf, speeds = spell.speeds }
+        key = key, heal = heal, single = single, onSelf = onSelf, speeds = spell.speeds, beat = AREA_BEATS[spell.id] }
 end
 
 -- Whether you're channeling Wrack at this unit (its own end, not the slack after it)
@@ -1801,6 +1816,7 @@ end
 function BT:AreaFor(h, splash)
     local list = self.areaOn
     if not list or (h.kind ~= "damage" and h.kind ~= "miss" and h.kind ~= "heal") then return nil end
+    if h.notArea then return nil end   -- (ResolveFrame: one tick a mob a frame; your shields' answers)
     local mask = Num(h.school)
     local how = h.action == "WOUND" and h.flag or h.action
     local best
@@ -1816,6 +1832,7 @@ function BT:AreaFor(h, splash)
                 -- (a heal on someone may come with no school or Physical: see SameHealSchool)
                 if h.kind == "heal" then fits = SameHealSchool(mask, a.school) end
             end
+            if fits and not OnAreaBeat(a, h.time) then fits = false end
             if fits and (not best or a.at > best.at) then best = a end
         end
     end
@@ -2147,6 +2164,63 @@ function BT:SecondPart(h)
     return held.spell
 end
 
+-- In one frame, on one mob (xSky7's log, 1.49.4: a paladin with Retribution Aura and Thorns, tanking
+-- two mobs in Consecration):
+-- - Your shields answer a blow together: one hit of each shield's school on the mob that struck you,
+--   in one frame, with one line for them all (ten times in that log, each 0.1 to 0.5s before the blow
+--   on you showed). With two shields of different schools on you, a hit of each on the same mob is that
+--   set (h.shieldSet), and only one of them takes a line. Until 1.49.5 both took one, so a Consecration
+--   tick on the other mob in that frame had none and went unshown.
+-- - An area spell with a beat (AREA_BEATS) hits each mob once a beat: a second hit of its school
+--   on the mob is something else's (Retribution Aura's answer beside the tick: "(2 hits)").
+function BT:MarkShieldSets(seq, first, last)
+    local schools, n = {}, 0
+    for _, shield in pairs(self.buffShields or {}) do
+        if shield.school and not schools[shield.school] then schools[shield.school] = true n = n + 1 end
+    end
+    local onMob = {}
+    for i = first, last do
+        local h = seq[i]
+        if h.hit and not h.splash and h.kind == "damage" and h.key then
+            local mask = Num(h.school)
+            local mob = onMob[h.key] or {}
+            onMob[h.key] = mob
+            if mask then
+                mob[mask] = mob[mask] or {}
+                table.insert(mob[mask], h)
+            end
+        end
+    end
+    for _, mob in pairs(onMob) do
+        -- (a set: a hit of each of your shields' schools; its hit of each is the last of that school)
+        local whole = n >= 2
+        for school in pairs(schools) do
+            if not mob[school] then whole = false end
+        end
+        if whole then
+            local set = {}
+            for school in pairs(schools) do
+                local hits = mob[school]
+                local h = hits[#hits]
+                h.shieldSet = set
+            end
+        end
+        -- (one tick a mob a frame, of an area spell with a beat)
+        for _, hits in pairs(mob) do
+            local ticked = false
+            for _, h in ipairs(hits) do
+                if not h.notArea then
+                    local area = self:AreaFor(h)
+                    if area and area.beat then
+                        if ticked then h.notArea = true end
+                        ticked = true
+                    end
+                end
+            end
+        end
+    end
+end
+
 function BT:ResolveFrame(seq, first, last)
     local periodic = self:SpellLists()
     local cast, castAt, casts = nil, nil, 0
@@ -2157,6 +2231,10 @@ function BT:ResolveFrame(seq, first, last)
         if c.cast and not (cast and c.name and cast.name == c.name) then cast, castAt, casts = c, i, casts + 1 end
     end
     if casts ~= 1 or not cast.id then cast = nil end   -- two casts in a frame: no telling which did what
+    -- An area spell with a beat hits nothing in its cast's frame: its first tick is a beat later
+    -- (Consecration: xSky7's log, 1.49.4, its cast's frame had Thorns' and Retribution Aura's answers)
+    if cast and cast.name and self.areaSpells[cast.name] and AREA_BEATS[self.areaSpells[cast.name].id] then cast = nil end
+    self:MarkShieldSets(seq, first, last)
     local castSchool   -- the school of the hits this frame's cast has been given
     local otherSchool  -- or of a hit turned away only because of the school learned for the cast
     local castStruck = {}   -- and the units they were on
@@ -2390,10 +2468,14 @@ function BT:ResolveFrame(seq, first, last)
                 end
             end
             local swung = false   -- (vouched for by a swing of yours: a white hit)
+            -- One line comes for a whole set of your shields' answers (MarkShieldSets): the rest
+            -- of the set takes none, and leaves the frame's other lines to your ticks
+            if not claimed and h.shieldSet and h.shieldSet.lined then claimed = true end
             if not claimed and healOfYours then
                 swung = self:ClaimSwing(h)
                 claimed = swung or self:ClaimHit(h.time, h) or self:ClaimFlight(h)
                     or self:ClaimExtra(h)
+                if claimed and h.shieldSet then h.shieldSet.lined = true end
             end
             -- A spell of yours that was on its way to the unit. A tick of yours on its beat
             -- comes first, unless its amount isn't what that spell's ticks have been.

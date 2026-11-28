@@ -4131,13 +4131,40 @@ STATE.who = {}
 clear()
 end
 
+do   -- (the two paladin fights share verdicts)
+-- What BattleText named each hit of a replay, by the recording's own time and unit
+-- ("421.660 nameplate1" = { "tick of Consecration", ... }), "waiting" verdicts left out. The cast's
+-- CAST line sets the clock: castAt is its time in the recording.
+local function verdicts(recorded, castAt)
+    local offset
+    for _, r in ipairs(recorded) do
+        local t = r:match("^%s*([%d%.]+)%s+CAST ")
+        if t then offset = tonumber(t) - castAt break end
+    end
+    assert(offset, "the replay's cast is recorded")
+    local by = {}
+    for _, r in ipairs(recorded) do
+        local t, unit, what = r:match("^%s*([%d%.]+)%s+(nameplate%d) %(hidden amount%): (.+)$")
+        if t and not what:match("^waiting") then
+            local key = ("%.3f %s"):format(tonumber(t) - offset, unit)
+            by[key] = by[key] or {}
+            table.insert(by[key], what)
+            table.sort(by[key])
+        end
+    end
+    return by
+end
+
 step("a thirteenth real fight: a paladin tanking in Consecration with Retribution Aura (xSky7)")
 -- tests/real_fight13.txt (1.47.2, xSky7's /btf report, every amount hidden). A paladin alone,
 -- Retribution Aura on, tanks two mobs in Consecration. At 421.660 Consecration ticks on both mobs
--- with no line in that frame; three lines come 0.27s later (421.928), with no hit, for those two
--- ticks and the one at 421.799. Until 1.49.4 the two hits were taken for Retribution Aura's answers
--- to the blows on the paladin just before (421.387, 421.511). The first two lines (the cast, a line
--- just ahead of the first tick) aren't in the report: added, as the game named that tick.
+-- with no line in that frame; three lines come 0.27s later (421.928), with no hit. Until 1.49.4 the
+-- two hits were taken for Retribution Aura's answers to the blows on the paladin just before. At
+-- 422.664 nameplate1 takes two Holy hits in one frame: Consecration hits a mob once a beat, so one
+-- is its tick and the other the aura's answer (the blow on the paladin shows at 423.222). Until
+-- 1.49.5 both were named Consecration. The cast isn't in the report: it's put a beat before the ticks
+-- at 421.660 and 422.664 (each a second apart). Only what the log proves is checked: the other Holy
+-- hits (421.011, 421.799, 423.041, off the beat) can't be told for sure.
 do
 STATE.class = "PALADIN"
 STATE.spellNames[26573] = "Consecration"
@@ -4147,25 +4174,26 @@ BT.recentBlows, BT.sealWait, BT.areaOn = nil, nil, nil
 STATE.buffs = { { name = "Retribution Aura", spellId = 10301 } }
 fire("PLAYER_REGEN_ENABLED")
 BT.db.debug, BT.recorded = true, {}
+BT.hiddenSeen, BT.hiddenAt = true, FAKE_TIME + 9   -- (the lines were on: "no line of yours with it")
 replay("real_fight13.txt")
 Advance(3)
-local named = {}
-for _, r in ipairs(BT.recorded) do
-    local unit, what = r:match("^%s*[%d%.]+%s+(nameplate%d) %(hidden amount%): (.+)$")
-    if unit and not what:match("^waiting") then named[#named + 1] = unit .. " " .. what end
-end
 if os.getenv("DUMP") then for _, r in ipairs(BT.recorded) do io.stderr:write(r, "\n") end end
+local by = verdicts(BT.recorded, 420.660)
 BT.db.debug, BT.recorded = false, nil
-local text = table.concat(named, " / ")
-assertEq(text:find("Retribution Aura", 1, true), nil, "no Consecration tick is named Retribution Aura: " .. text)
+local function said(key) return table.concat(by[key] or {}, " / ") end
+assertEq(said("421.660 nameplate1"), "tick of Consecration, its line late", "421.660: Consecration, its line late")
+assertEq(said("421.660 nameplate2"), "tick of Consecration, its line late", "421.660: on both mobs")
+assertEq(said("422.664 nameplate2"), "tick of Consecration", "422.664: Consecration on nameplate2")
+local two = by["422.664 nameplate1"] or {}
+assertEq(#two, 2, "422.664: two Holy hits on nameplate1")
 local ticks = 0
-for _, w in ipairs(named) do if w:find("Consecration", 1, true) then ticks = ticks + 1 end end
-assertEq(ticks, 8, "every Holy hit is Consecration's tick: " .. text)
+for _, w in ipairs(two) do if w:find("Consecration", 1, true) then ticks = ticks + 1 end end
+assertEq(ticks, 1, "one tick of Consecration a mob a beat: " .. said("422.664 nameplate1"))
 -- A blow on you and a Holy hit after it with no line, late or not: still the aura's answer
 BT.recorded, BT.db.debug = {}, true
 STATE.who.target = "mobA"
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-cons13", 26573)
-Advance(1)
+Advance(0.9)   -- (the hit on Consecration's beat)
 blow() Advance(0.1)
 fire("UNIT_COMBAT", "target", "WOUND", "", Secret(7), 2)
 Advance(0.5)
@@ -4193,7 +4221,7 @@ assertEq(shielded, false, "a crit isn't a damage shield's: " .. tostring(why))
 BT.recorded = {}
 Advance(5)
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-cons13b", 26573)
-Advance(1)
+Advance(0.9)   -- (the hit on Consecration's beat)
 blow() Advance(0.1)
 fire("UNIT_COMBAT", "target", "WOUND", "", Secret(7), 2)
 Advance(0.2)
@@ -4221,6 +4249,100 @@ BT.areaOn, BT.recentBlows, BT.sealWait = nil, nil, nil
 STATE.class = "DRUID"
 STATE.who = {}
 clear()
+end
+
+step("a fourteenth real fight: Consecration, Retribution Aura and Thorns on two mobs (xSky7)")
+-- tests/real_fight14.txt (1.49.4, xSky7's /btf debug, every amount hidden, his SENT line left out).
+-- A paladin alone, with Retribution Aura and a druid's Thorns, tanks two mobs in Consecration. Every
+-- hit in it is checked. What the log shows:
+-- - Consecration ticks each mob once a second from the cast (1.015s after it, then 2.033, 3.042...),
+--   each tick with a line, nothing in the cast's frame.
+-- - Each blow on him is answered by Thorns (Nature) and the aura (Holy) on that mob in one frame,
+--   with ONE line for both, 0.1 to 0.5s before the blow on him shows (ten times).
+-- In 1.49.4: when the answers landed with a tick on the same mob (618.378, 620.333) both Holy hits were
+-- named Consecration ("6 Consecration (2 hits)" in his screenshot) and the other mob's tick lost its
+-- line and went unshown; answers off the beat (616.472, 622.581, 624.576) were named Consecration; in
+-- the cast's frame Thorns was named Consecration.
+local SHIELDS = "shield of Retribution Aura / shield of Thorns"
+local SHIELDS_TICK = "shield of Retribution Aura / shield of Thorns / tick of Consecration"
+local TICK = "tick of Consecration"
+local expect14 = {
+    ["616.345 nameplate1"] = SHIELDS, ["616.472 nameplate2"] = SHIELDS,
+    ["617.360 nameplate1"] = TICK, ["617.360 nameplate2"] = TICK,
+    ["618.378 nameplate1"] = SHIELDS_TICK, ["618.378 nameplate2"] = TICK, ["618.547 nameplate2"] = SHIELDS,
+    ["619.387 nameplate1"] = TICK, ["619.387 nameplate2"] = TICK,
+    ["620.333 nameplate1"] = SHIELDS_TICK, ["620.333 nameplate2"] = TICK,
+    ["621.335 nameplate1"] = TICK, ["621.335 nameplate2"] = TICK,
+    ["622.336 nameplate1"] = SHIELDS_TICK, ["622.336 nameplate2"] = TICK, ["622.581 nameplate2"] = SHIELDS,
+    ["623.355 nameplate1"] = TICK, ["623.355 nameplate2"] = TICK,
+    ["624.370 nameplate1"] = SHIELDS_TICK, ["624.370 nameplate2"] = TICK, ["624.576 nameplate2"] = SHIELDS,
+    ["626.566 nameplate2"] = SHIELDS,
+}
+-- (alone, as he was; and in a group, where every hit needs a line: the answers' one line covers both)
+for _, grouped in ipairs({ false, true }) do
+    STATE.class = "PALADIN"
+    STATE.spellNames[26573] = "Consecration"
+    STATE.group = grouped
+    freshFight()
+    BT.flying, BT.swings, BT.hands, BT.swungAt, BT.meleeAt, BT.unnamed, BT.actTimes = nil, nil, nil, nil, nil, nil, nil
+    BT.recentBlows, BT.sealWait, BT.areaOn, BT.schoolSeen = nil, nil, nil, nil
+    STATE.buffs = { { name = "Thorns", spellId = 782 }, { name = "Retribution Aura", spellId = 10301 } }
+    fire("PLAYER_REGEN_ENABLED")
+    BT.db.debug, BT.recorded = true, {}
+    replay("real_fight14.txt")
+    Advance(3)
+    if os.getenv("DUMP") then for _, r in ipairs(BT.recorded) do io.stderr:write(r, "\n") end end
+    local by = verdicts(BT.recorded, 616.345)
+    BT.db.debug, BT.recorded = false, nil
+    local seen = 0
+    for key, want in pairs(expect14) do
+        assertEq(table.concat(by[key] or {}, " / "), want, key .. (grouped and " (in a group)" or ""))
+    end
+    for key in pairs(by) do
+        seen = seen + 1
+        assert(expect14[key], "a hit the log doesn't have: " .. key)
+    end
+    assertEq(seen, 22, "every frame's hits named")
+    STATE.buffs = {} fire("PLAYER_REGEN_ENABLED")
+    BT.areaOn, BT.recentBlows, BT.sealWait = nil, nil, nil
+    STATE.class, STATE.group = "DRUID", false
+    STATE.who = {}
+    clear()
+end
+-- A Holy hit on Consecration's beat with no line (none late either), a blow on you just before it that
+-- another answer already had, and a blow after it: the aura's answer to that one (in 1.49.4 it was
+-- named Consecration at once: 616.472 in his log)
+do
+    STATE.class = "PALADIN"
+    freshFight()
+    BT.recentBlows, BT.sealWait, BT.areaOn, BT.actTimes = nil, nil, nil, nil
+    STATE.buffs = { { name = "Retribution Aura", spellId = 10301 } }
+    fire("PLAYER_REGEN_ENABLED")
+    BT.hiddenSeen, BT.hiddenAt = true, GetTime()
+    BT.db.debug, BT.recorded = true, {}
+    STATE.who.target = "mobA"
+    fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-cons14", 26573)
+    Advance(0.5) blow()
+    Advance(0.1)
+    fire("UNIT_COMBAT", "target", "WOUND", "", Secret(7), 2)   -- (off the beat: the aura's, that blow's)
+    Advance(0.4)
+    fire("UNIT_COMBAT", "target", "WOUND", "", Secret(8), 2)   -- (on the beat, no line)
+    Advance(0.5) blow()                                         -- (its blow)
+    Advance(1.5)
+    local named = {}
+    for _, r in ipairs(BT.recorded) do
+        local what = r:match("target %\(hidden amount%\): (.+)$")
+        if what and not what:match("^waiting") then named[#named + 1] = what end
+    end
+    assertEq(table.concat(named, " / "), "shield of Retribution Aura / shield of Retribution Aura",
+        "the later blow's answer, not a tick")
+    BT.db.debug, BT.recorded = false, nil
+    STATE.buffs = {} fire("PLAYER_REGEN_ENABLED")
+    BT.areaOn, BT.recentBlows, BT.sealWait = nil, nil, nil
+    STATE.class = "DRUID"
+    STATE.who = {}
+    clear()
+end
 end
 
 step("lines scroll, keep their distance and go away")
@@ -6012,12 +6134,16 @@ Advance(1)
 on("target", 12, 2)
 on("nameplate3", 12, 2)
 assertEq(table.concat(lines("outgoing"), " / "), "Consecration 12 / Consecration 12", "it burns every mob on it")
-Advance(7)
+-- each mob once a second from the cast: a Holy hit half way between isn't its tick
+Advance(0.5)
+on("target", 9, 2)
+assertEq(last("outgoing"), "9", "off its beat: not Consecration")
+Advance(5.5)
 on("target", 13, 2)
 assertEq(last("outgoing"), "Consecration 13", "for its 8 seconds")
 -- "DoTs and area spells" off: its ticks are hidden
 BT.db.outTicks = false
-Advance(0.5)
+Advance(1)
 local before = #lines("outgoing")
 on("target", 13, 2)
 assertEq(#lines("outgoing"), before, "turned off: Consecration's ticks are hidden")
@@ -6048,7 +6174,7 @@ do
     -- a blow on you just before, answered by the aura: the extra hit is still the tick
     BT.recorded = {}
     blow() on("target", Secret(7), 2)
-    Advance(0.2)
+    Advance(0.5)   -- (Consecration's beat: 4s after its cast)
     on("target", Secret(6), 2)
     Advance(1.5)
     local named = {}

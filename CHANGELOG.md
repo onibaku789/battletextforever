@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.49.5
+
+- **Consecration and Retribution Aura are told apart properly.** 1.49.4 didn't fully fix this. When a mob hit you at the same moment Consecration ticked on it, both Holy hits could show as "Consecration (2 hits)", and the tick on another mob could go missing. Consecration hits each mob once a second, counted from when you cast it. BattleText now uses that: only one Holy hit per mob, on that beat, is Consecration, and anything else is your aura hitting back. With Thorns from a druid on you too, Thorns and the aura now always show as a pair. Checked hit by hit against a real fight log. (Thanks to xSky7.)
+
 ## 1.49.4
 
 - **Consecration no longer shows as Retribution Aura.** Tanking a pack in Consecration with Retribution Aura on, some Consecration ticks were named Retribution Aura. The game sometimes sends a tick's combat log line a split second after the damage, and in that gap the tick looked just like the aura hitting back. Now a Holy hit while your Consecration burns waits a moment for its line, and only counts as Retribution Aura if no line comes. (Thanks to xSky7.)

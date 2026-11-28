@@ -1,0 +1,170 @@
+ 614.529  hidden  |Ky2893|k
+ 615.023  UNIT_COMBAT player MISS  (hidden amount) school 1
+ 616.345  CAST 26573 Consecration
+ 616.345  hidden  |Ky2894|k
+ 616.345  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+ 616.345  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 616.345    nameplate1 (hidden amount): cast of Consecration
+ 616.345    nameplate1 (hidden amount): waiting: its line may come late
+ 616.472  hidden  |Ky2895|k
+ 616.472  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 8
+ 616.472  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+ 616.472  UNIT_COMBAT softenemy WOUND  (hidden amount) school 8: same hit, under another name
+ 616.472  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 616.472  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 616.472  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 616.472    nameplate2 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 616.472    nameplate2 (hidden amount): waiting: its line may come late
+ 616.740  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 616.472    nameplate2 (hidden amount): shield of Thorns
+ 616.345    nameplate1 (hidden amount): shield of Retribution Aura
+ 616.472    nameplate2 (hidden amount): tick of Consecration (nothing else came for it)
+ 616.965  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 617.360  hidden  |Ky2896|k
+ 617.360  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 617.360  hidden  |Ky2897|k
+ 617.360  UNIT_COMBAT nameplate2 WOUND CRITICAL (hidden amount) school 2
+ 617.360  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 2: same hit, under another name
+ 617.360  UNIT_COMBAT softenemy WOUND CRITICAL (hidden amount) school 2: same hit, under another name
+ 617.360    nameplate1 (hidden amount): tick of Consecration
+ 617.360    nameplate2 (hidden amount): tick of Consecration
+ 618.378  hidden  |Ky2894|k
+ 618.378  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+ 618.378  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 618.378  hidden  |Ky2898|k
+ 618.378  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 618.378  hidden  |Ky2897|k
+ 618.378  UNIT_COMBAT nameplate2 WOUND CRITICAL (hidden amount) school 2
+ 618.378  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 2: same hit, under another name
+ 618.378  UNIT_COMBAT softenemy WOUND CRITICAL (hidden amount) school 2: same hit, under another name
+ 618.378    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 618.378    nameplate1 (hidden amount): tick of Consecration
+ 618.378    nameplate1 (hidden amount): tick of Consecration
+ 618.378    nameplate2 (hidden amount): waiting: its line may come late
+ 618.547  hidden  |Ky2899|k
+ 618.547  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 8
+ 618.547  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+ 618.547  UNIT_COMBAT softenemy WOUND  (hidden amount) school 8: same hit, under another name
+ 618.547  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 618.547  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 618.547  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 618.547    nameplate2 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 618.547    nameplate2 (hidden amount): waiting: its line may come late
+ 618.772  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 618.378    nameplate1 (hidden amount): shield of Thorns
+ 618.378    nameplate2 (hidden amount): no line of yours with it
+ 618.547    nameplate2 (hidden amount): shield of Retribution Aura
+ 619.176  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 618.547    nameplate2 (hidden amount): shield of Thorns
+ 619.387  hidden  |Ky2900|k
+ 619.387  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 619.387  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 619.387  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 619.387  hidden  |Ky2901|k
+ 619.387  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 2
+ 619.387    nameplate2 (hidden amount): tick of Consecration
+ 619.387    nameplate1 (hidden amount): tick of Consecration
+ 620.333  hidden  |Ky2894|k
+ 620.333  hidden  |Ky2900|k
+ 620.333  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 620.333  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 620.333  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 620.333  hidden  |Ky2898|k
+ 620.333  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 620.333  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+ 620.333  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 620.333    nameplate2 (hidden amount): tick of Consecration
+ 620.333    nameplate1 (hidden amount): tick of Consecration
+ 620.333    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 620.333    nameplate1 (hidden amount): waiting: its line may come late
+ 620.467  hidden  |Ky2893|k
+ 620.729  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 620.333    nameplate1 (hidden amount): shield of Thorns
+ 620.333    nameplate1 (hidden amount): tick of Consecration, its line late
+ 620.964  UNIT_COMBAT player MISS  (hidden amount) school 1
+ 621.335  hidden  |Ky2898|k
+ 621.335  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 621.335  hidden  |Ky2900|k
+ 621.335  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 621.335  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 621.335  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 621.335    nameplate1 (hidden amount): tick of Consecration
+ 621.335    nameplate2 (hidden amount): tick of Consecration
+ 622.336  hidden  |Ky2902|k
+ 622.336  hidden  |Ky2900|k
+ 622.336  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 622.336  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 622.336  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 622.336  hidden  |Ky2898|k
+ 622.336  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 622.336  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+ 622.336  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 622.336    nameplate2 (hidden amount): tick of Consecration
+ 622.336    nameplate1 (hidden amount): tick of Consecration
+ 622.336    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 622.336    nameplate1 (hidden amount): waiting: its line may come late
+ 622.462  hidden  |Ky2903|k
+ 622.581  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 8
+ 622.581  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+ 622.581  UNIT_COMBAT softenemy WOUND  (hidden amount) school 8: same hit, under another name
+ 622.581  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 622.581  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 622.581  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 622.581    nameplate2 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 622.581    nameplate2 (hidden amount): waiting: its line may come late
+ 622.632  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 622.336    nameplate1 (hidden amount): shield of Thorns
+ 622.336    nameplate1 (hidden amount): shield of Retribution Aura
+ 622.581    nameplate2 (hidden amount): tick of Consecration (nothing else came for it)
+ 623.095  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 622.581    nameplate2 (hidden amount): shield of Thorns
+ 623.355  hidden  |Ky2898|k
+ 623.355  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 623.355  hidden  |Ky2904|k
+ 623.355  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 623.355  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 623.355  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 623.355    nameplate1 (hidden amount): tick of Consecration
+ 623.355    nameplate2 (hidden amount): tick of Consecration
+ 624.370  hidden  |Ky2902|k
+ 624.370  hidden  |Ky2898|k
+ 624.370  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 624.370  hidden  |Ky2904|k
+ 624.370  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 624.370  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 624.370  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 624.370  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+ 624.370  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 2
+ 624.370    nameplate1 (hidden amount): tick of Consecration
+ 624.370    nameplate2 (hidden amount): tick of Consecration
+ 624.370    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 624.370    nameplate1 (hidden amount): waiting: its line may come late
+ 624.477  hidden  |Ky2895|k
+ 624.576  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 8
+ 624.576  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+ 624.576  UNIT_COMBAT softenemy WOUND  (hidden amount) school 8: same hit, under another name
+ 624.576  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 624.576  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 624.576  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 624.576    nameplate2 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 624.576    nameplate2 (hidden amount): waiting: its line may come late
+ 624.666  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 624.370    nameplate1 (hidden amount): shield of Thorns
+ 624.370    nameplate1 (hidden amount): shield of Retribution Aura
+ 624.576    nameplate2 (hidden amount): tick of Consecration (nothing else came for it)
+ 625.111  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 624.576    nameplate2 (hidden amount): shield of Thorns
+ 626.396  hidden  |Ky2905|k
+ 626.566  hidden  |Ky2906|k
+ 626.566  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 8
+ 626.566  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+ 626.566  UNIT_COMBAT softenemy WOUND  (hidden amount) school 8: same hit, under another name
+ 626.566  UNIT_COMBAT nameplate2 WOUND  (hidden amount) school 2
+ 626.566  UNIT_COMBAT target WOUND  (hidden amount) school 2: same hit, under another name
+ 626.566  UNIT_COMBAT softenemy WOUND  (hidden amount) school 2: same hit, under another name
+ 626.566    nameplate2 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 626.566    nameplate2 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 626.694  UNIT_COMBAT player MISS  (hidden amount) school 1
+ 627.061  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 626.566    nameplate2 (hidden amount): shield of Thorns
+ 626.566    nameplate2 (hidden amount): shield of Retribution Aura
