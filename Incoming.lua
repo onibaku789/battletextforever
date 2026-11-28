@@ -102,6 +102,14 @@ local MISS_TEXT = { MISS = "Miss", DODGE = "Dodge", PARRY = "Parry", BLOCK = "Bl
     MISFIRE = "Misfire" }
 -- A translation in Locales wins (GitHub #47: a Korean player still saw one in English), then
 -- the game's own word, then the English
+-- Flags on a hit that say it did nothing ("WOUND" for 0)
+local STOPPED_ALL = { ABSORB = true, BLOCK = true, RESIST = true }
+-- Text in a colour of its own, inside a line of another colour ({ r, g, b }, 0 to 1)
+local function Colored(text, c)
+    return ("|cff%02x%02x%02x%s|r"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
+        math.floor(c[3] * 255 + 0.5), text)
+end
+
 local function MissText(missType)
     missType = missType or "MISS"
     if not MISS_TEXT[missType] then missType = "MISS" end
@@ -1053,7 +1061,11 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
             local color, word = self:IncomingSchool(nil, school)
             color, word = color or C.inDamage, word or ""
             if secret then
-                self:Emit(self:Area("InDamage"), "-", color, { crit = crit, secret = amount,
+                -- A shield, a block or a resist that took it all: the game's amount is a hidden 0
+                -- (the game's own text checks for 0 first, so the flag means nothing got
+                -- through), which left the line blank. The word shows either way (GitHub #55)
+                local tail = STOPPED_ALL[flag] and db.inMisses and Colored(MissText(flag), C.inAvoid) or nil
+                self:Emit(self:Area("InDamage"), "-", color, { crit = crit, secret = amount, tail = tail,
                     after = (word .. note) ~= "" and (word .. note) or nil })
             else
                 self:Emit(self:Area("InDamage"), "-" .. Commas(n) .. word .. note, color, { crit = crit, amount = n })

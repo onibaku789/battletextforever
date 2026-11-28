@@ -488,11 +488,19 @@ local function HiddenNumber(secret)
     if su and su.TruncateWhenZero then return su.TruncateWhenZero(secret) end
     return secret
 end
--- A whole line around a hidden amount: nothing at all when the amount is 0
-local function HiddenLine(fontString, text, secret, after)
+-- A whole line around a hidden amount: nothing at all when the amount is 0. With tail,
+-- the tail always shows, after the number when there is one: a hit soaked by a shield is
+-- "Absorb" when nothing got through, "-120 Absorb" when some did (GitHub #55)
+local function HiddenLine(fontString, text, secret, after, tail)
     local su = C_StringUtil
     if su and su.TruncateWhenZero and su.WrapString then
-        fontString:SetFormattedText("%s", su.WrapString(su.TruncateWhenZero(secret), text, after))
+        if tail then
+            fontString:SetFormattedText("%s%s", su.WrapString(su.TruncateWhenZero(secret), text, after .. " "), tail)
+        else
+            fontString:SetFormattedText("%s", su.WrapString(su.TruncateWhenZero(secret), text, after))
+        end
+    elseif tail then
+        fontString:SetFormattedText("%s%s%s %s", text, secret, after, tail)
     else
         fontString:SetFormattedText("%s%s%s", text, secret, after)
     end
@@ -599,6 +607,8 @@ end
 --                text (and opts.after follows it). With opts.key, hidden hits that arrive
 --                together share a line too: they can't be added up, so it shows the last
 --                hit and how many there were.
+--   opts.tail    with opts.secret: text that shows even when the hidden amount is 0 (and
+--                then alone), after the number otherwise
 --   opts.unit, opts.guid  who it landed on: with "Enemy nameplates" (areaKey "plates") it
 --                shows over that one's nameplate, or in Outgoing when it has none
 function BT:Emit(areaKey, text, color, opts)
@@ -669,7 +679,7 @@ function BT:Emit(areaKey, text, color, opts)
         o.text:SetShadowOffset(0, 0)
     end
     if hidden then   -- (never compare a secret, even with nil: that throws)
-        HiddenLine(o.text, self:SkinIcons(o, text), opts.secret, opts.after or "")
+        HiddenLine(o.text, self:SkinIcons(o, text), opts.secret, opts.after or "", opts.tail)
     else
         o.text:SetText(self:SkinIcons(o, text))
     end

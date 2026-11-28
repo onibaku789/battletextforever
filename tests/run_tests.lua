@@ -1120,6 +1120,32 @@ assertEq(#lines("incoming"), 5, "other units are ignored")
 fire("UNIT_COMBAT", "player", "WOUND", "", Secret(40), 1)
 assertEq(last("incoming"), "<secret fmt>", "a hidden amount is still shown by the game")
 clear()
+-- A shield that soaked it all (GitHub #55, Shadow Ward): the game's amount is a hidden 0, so the
+-- line was blank. The word shows anyway, after the number if one comes with it
+do
+    local function shown() local a = BT.areas.incoming.active return a[#a] and a[#a].text.__shown end
+    local AV = "|cff8cccffAbsorb|r"
+    fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", Secret(0), 32)
+    assertEq(shown(), AV, "fully absorbed, amount hidden: the word alone")
+    fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", Secret(120), 32)
+    assertEq(shown(), "-<secret> Shadow " .. AV, "some got through: the number, then the word")
+    fire("UNIT_COMBAT", "player", "WOUND", "BLOCK", Secret(0), 1)
+    assertEq(shown(), "|cff8cccffBlock|r", "a full block with the amount hidden")
+    fire("UNIT_COMBAT", "player", "WOUND", "RESIST", Secret(0), 16)
+    assertEq(shown(), "|cff8cccffResist|r", "a full resist with the amount hidden")
+    fire("UNIT_COMBAT", "player", "WOUND", "", Secret(0), 1)
+    assertEq(shown(), "", "no flag: a hidden 0 still writes nothing")
+    BT.db.inMisses = false
+    fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", Secret(0), 32)
+    assertEq(shown(), "", "\"Attacks you avoid\" off: no word")
+    BT.db.inMisses = true
+    local wrap = C_StringUtil.WrapString
+    C_StringUtil.WrapString = nil
+    fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", Secret(0), 32)
+    assertEq(shown(), "-<secret> Shadow " .. AV, "without the game's string tools: number and word")
+    C_StringUtil.WrapString = wrap
+    clear()
+end
 -- A hit you partly blocked: the game says so, not by how much (a CurseForge request)
 do
 fire("UNIT_COMBAT", "player", "WOUND", "BLOCK_REDUCED", 230, 1)

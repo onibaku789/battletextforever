@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.49.2
+
+- **Shields now say "Absorb".** When Shadow Ward, Power Word: Shield, Ice Barrier, Mana Shield or any other bubble soaked a whole hit, the game hides the number, so the line came out blank. Now it says **Absorb**. If some damage got through, you see the number with **Absorb** after it. Full blocks and full resists work the same way. The game doesn't tell addons how much a shield soaked, so that amount can't be shown. (GitHub #55, thanks to mtfic.)
+
 ## 1.49.1
 
 - **Korean translation updated.** The Korean text now covers everything up to 1.48, including Thrill of Adventure and the newer options. Only the new loot quality list from 1.49.0 is still in English. (GitHub #48, thanks to Jaemok.)
