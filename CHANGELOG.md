@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.48.2
+
+- **Wanding in a group no longer shows other players' hits as your auto attacks.** Each wand shot also counts as a swing in the game's swing timer, and BattleText let that swing stand for the next white hit on your target. If a party member (usually the tank) hit your target right after your shot, their hit showed as your auto attack, with your weapon's icon. A wand's shot is never a physical hit, so it no longer stands for one. Hunters' Auto Shot is unchanged. (GitHub #52, thanks to CaMo1369.)
+
 ## 1.48.1
 
 - **The game's own combat text stays off.** With "Hide the game's own numbers" on, BattleText turned the game's floating combat text back on every time you logged out or reloaded, so it wouldn't stay changed if you removed BattleText. That undid it if you had turned it off yourself, and after a reload during a fight it showed until the fight ended. Now it's only turned back on when you turn that option (or BattleText) off. If something else turns it back on while the option is on, BattleText hides it again. If you remove BattleText with the option on, turn the game's combat text back on in its Interface options. (GitHub #50, thanks to exotraxx.)

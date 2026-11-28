@@ -3261,7 +3261,8 @@ clear()
 -- A hit on your target is recorded twice, under its nameplate and then as
 -- "target": that's how the replay knows which mob your target is.
 -- whoToo(who, target): more units to have about (your pet, and what it's on)
-local function replay(file, happenings, whoToo)
+-- friends: nameplate tokens that are a friend's (a party member's nameplate), not a mob's
+local function replay(file, happenings, whoToo, friends)
     local events = {}
     for line in read_file(ADDON_DIR .. "/tests/" .. file):gmatch("[^\r\n]+") do
         local time, what = line:match("^%s*([%d%.]+)%s%s(.*)$")
@@ -3341,7 +3342,9 @@ local function replay(file, happenings, whoToo)
         elseif e.what:find("^SWING") then
             fire("PLAYER_SWING", 1.5, tonumber(e.what:match("^SWING (%d+)")))
         elseif e.unit then
-            if e.unit:find("^nameplate") then STATE.who[e.unit] = mob(e.unit, e.time) end
+            if e.unit:find("^nameplate") and not (friends and friends[e.unit]) then
+                STATE.who[e.unit] = mob(e.unit, e.time)
+            end
             local amount = e.secret and Secret(100) or tonumber(e.amount)
             fire("UNIT_COMBAT", e.unit, e.action, e.flag, amount, tonumber(e.school))
         else
@@ -4006,6 +4009,7 @@ local function fight()
     end
     return ticks, rakes
 end
+
 -- The hits on Rake's beat: 115.59 (3s after the cast at 112.69), then 121.31, 124.34 and 127.28 (from
 -- the cast again at 118.26)
 local function shift(list) return table.concat(list, " ") end
@@ -4055,6 +4059,48 @@ STATE.equipped[11] = nil
 fire("PLAYER_EQUIPMENT_CHANGED", 11, false)
 STATE.buffs = {}
 STATE.class = "DRUID"
+STATE.who = {}
+clear()
+end
+
+step("a twelfth real fight: a paladin wanding, a party member's white hit on the same mob (GitHub #52)")
+-- tests/real_fight12.txt (1.47.2, CaMo1369's report, every amount hidden, SENT lines left out). A
+-- paladin wands a mob a party member (the tank, party1) is fighting. The wand's Shoot comes with a
+-- swing (SWING 2). Until 1.48.2 that swing vouched for the next physical hit on the target within
+-- CREDIT_TIME: the tank's white crit 0.2s later (254.173) showed as the paladin's auto attack, with
+-- the weapon's icon. A wand's bolt is never physical, so its swing vouches for none. The tank's hit a
+-- moment before (252.854, no swing near it) was already turned away.
+do
+STATE.class, STATE.group = "PALADIN", true
+STATE.spellNames[5019] = "Shoot"
+freshFight()
+BT.flying, BT.hawks, BT.swings, BT.hands, BT.swungAt, BT.meleeAt, BT.unnamed = nil, nil, nil, nil, nil, nil, nil
+BT.rangedCastAt, BT.wandCastAt = nil, nil
+STATE.equipped[16] = { name = "Mace", icon = 133476, lines = {} }
+BT.db.debug, BT.recorded = true, {}
+BT.hiddenSeen = true   -- (the lines were on: "no line of yours with it")
+local out = replay("real_fight12.txt", nil, function(who)
+    who.party1, who.targettarget, who.nameplate1 = "friend", "friend", "friend"
+end, { nameplate1 = true })
+if os.getenv("DUMP") then for _, r in ipairs(BT.recorded) do io.stderr:write(r, "\n") end end
+BT.db.debug, BT.recorded = false, nil
+same(out, {})
+STATE.equipped[16] = nil
+-- A hunter's Auto Shot swing (physical, SWING 2 with its cast) still vouches for its shot
+freshFight()
+BT.flying, BT.swings, BT.hands, BT.swungAt, BT.meleeAt, BT.rangedCastAt, BT.wandCastAt = nil, nil, nil, nil, nil, nil, nil
+STATE.who.target = "mobA"
+STATE.spellNames[75] = "Auto Shot"
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-as12", 75)
+fire("PLAYER_SWING", 2.8, 2)
+assertEq(#BT.swings, 1, "Auto Shot's swing is kept")
+-- and a wand's swing that came just before its Shoot is taken back
+Advance(2)
+fire("PLAYER_SWING", 1.6, 2)
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-w12", 5019)
+assertEq(#BT.swings, 0, "the wand's swing just before its cast: undone")
+BT.flying, BT.swings, BT.hands, BT.swungAt, BT.meleeAt, BT.rangedCastAt, BT.wandCastAt = nil, nil, nil, nil, nil, nil, nil
+STATE.class, STATE.group = "DRUID", false
 STATE.who = {}
 clear()
 end

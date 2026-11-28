@@ -589,7 +589,10 @@ function BT:OnSwing(duration, swingType)
     local swings = self.swings or {}
     self.swings = swings
     while swings[1] and (now - swings[1] > CREDIT_TIME or #swings >= 6) do table.remove(swings, 1) end
-    swings[#swings + 1] = now
+    -- (a wand's swing, in the moment of its Shoot, vouches for no physical hit: its bolt is never
+    -- physical. GitHub #52: a party member's white hit on your target just after your Shoot took
+    -- it and showed as your auto attack.)
+    if self.wandCastAt ~= now then swings[#swings + 1] = now end
     self.swungAt = now
     self.actedInFight = true
     self:NoteAction(now)
@@ -611,9 +614,15 @@ end
 
 -- A ranged attack of yours was cast (Shoot, Auto Shot): a swing in the same moment is that shot,
 -- not a melee swing, even if the game said it was (OnSwing). One that came just before is undone.
-function BT:RangedCast()
+-- A wand's (wand true) vouches for no physical hit either (ClaimSwing).
+function BT:RangedCast(wand)
     local now = GetTime()
     self.rangedCastAt = now
+    if wand then
+        self.wandCastAt = now
+        local swings = self.swings
+        if swings and swings[#swings] == now then table.remove(swings) end
+    end
     local hands = self.hands
     if hands and hands[#hands] and hands[#hands].at == now then
         table.remove(hands)
@@ -866,7 +875,8 @@ function BT:OnSpellcast(spellId)
     local periodic, shields = self:SpellLists()
     -- A spell that flies is on its way to your target: its hit comes later (FlightFor)
     local flight = self.flights[name] or self:RangedSpell(id)
-    if self:RangedSpell(id) then self:RangedCast() end
+    local ranged = self:RangedSpell(id)
+    if ranged then self:RangedCast(ranged.wand) end
     local flightKey = flight and UnitKey("target")
     if flightKey then
         self:ForgetOldFlights()

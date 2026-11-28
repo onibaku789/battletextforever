@@ -1,0 +1,24 @@
+ 251.768  UNIT_COMBAT party1 WOUND  (hidden amount) school 1
+ 251.768    party1 (hidden amount): not an enemy
+ 251.768  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 251.768    nameplate1 (hidden amount): not an enemy
+ 251.810  UNIT_COMBAT party1 WOUND  (hidden amount) school 1
+ 251.810    party1 (hidden amount): not an enemy
+ 251.810  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 251.810    nameplate1 (hidden amount): not an enemy
+ 252.854  UNIT_COMBAT nameplate3 WOUND  (hidden amount) school 1
+ 252.854  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 252.854  UNIT_COMBAT softenemy WOUND  (hidden amount) school 1: same hit, under another name
+ 252.854    nameplate3 (hidden amount): no line of yours with it
+ 253.867  UNIT_COMBAT party1 WOUND  (hidden amount) school 1
+ 253.867    party1 (hidden amount): not an enemy
+ 253.867  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 253.867    nameplate1 (hidden amount): not an enemy
+ 253.867  UNIT_COMBAT targettarget WOUND  (hidden amount) school 1
+ 253.867    targettarget (hidden amount): not an enemy
+ 253.968  CAST 5019 Shoot
+ 253.968  SWING 2
+ 254.173  UNIT_COMBAT nameplate3 WOUND CRITICAL (hidden amount) school 1
+ 254.173  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+ 254.173  UNIT_COMBAT softenemy WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+ 254.173    nameplate3 (hidden amount): shown
