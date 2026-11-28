@@ -7946,7 +7946,30 @@ local byText = {}
 for _, o in ipairs(BT.areas.outgoing.active) do byText[o.text:GetText()] = o end
 assertEq(byText["12"].anchor, "RIGHT", "Right: lines line up on the right")
 assertEq(byText["12"].text.__justify, "RIGHT", "and the text with them")
-assertEq(byText["34"].anchor, "LEFT", "a crit that stays in place, on the other side")
+assertEq(byText["34"].anchor, "RIGHT", "a crit that stays in place lines up with them too (xSky7)")
+Advance(0.5)
+do
+local half = BT:AreaWidth(BT.areas.outgoing) / 2
+assertEq(byText["34"].__pos[1], half, "ending at the box's right edge, not running off the screen")
+clear()
+BT.db.outAlign = "LEFT"
+BT:Emit("outgoing", "78", { 1, 1, 1 }, { crit = true })
+Advance(0.5)
+local held = BT.areas.outgoing.active[1]
+assertEq(held.anchor .. " " .. held.__pos[1], "RIGHT " .. (-half - 14), "Left: the crit grows from the left edge toward you")
+clear()
+BT.db.inAlign = "LEFT"
+BT:Emit("incoming", "-9", { 1, 1, 1 }, { crit = true })
+Advance(0.5)
+held = BT.areas.incoming.active[1]
+assertEq(held.anchor .. " " .. held.__pos[1], "LEFT " .. -half, "Incoming on Left: the crit lines up on the left edge")
+clear()
+BT.db.inAlign = "RIGHT"
+BT:Emit("incoming", "-9", { 1, 1, 1 }, { crit = true })
+Advance(0.5)
+held = BT.areas.incoming.active[1]
+assertEq(held.anchor .. " " .. held.__pos[1], "LEFT " .. (half + 14), "Incoming on Right: grows from the right edge toward you")
+end
 clear()
 BT.db.outAlign = "CENTER"
 BT:Emit("outgoing", "56", { 1, 1, 1 }, { crit = true })

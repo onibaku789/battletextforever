@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.49.3
+
+- **Big crits follow Right alignment.** With Outgoing set to Right (or Incoming set to Left), crits that hold in place started at the box's edge and ran the other way, out of the box and off the screen. Now they line up on the same edge as your other lines. The default sides are unchanged: there a crit still sits beside the scrolling lines, toward your character. (Thanks to xSky7.)
+
 ## 1.49.2
 
 - **Shields now say "Absorb".** When Shadow Ward, Power Word: Shield, Ice Barrier, Mana Shield or any other bubble soaked a whole hit, the game hides the number, so the line came out blank. Now it says **Absorb**. If some damage got through, you see the number with **Absorb** after it. Full blocks and full resists work the same way. The game doesn't tell addons how much a shield soaked, so that amount can't be shown. (GitHub #55, thanks to mtfic.)

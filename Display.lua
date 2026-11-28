@@ -693,7 +693,12 @@ function BT:Emit(areaKey, text, color, opts)
     o.edgeX = plate and 0 or self:AreaEdge(a, justify)
     o.inward = (justify == "LEFT" and 1) or (justify == "RIGHT" and -1) or 0
     local anchor = justify
-    if o.sticky and a.def.dir ~= 0 then
+    -- (only when the lines start on the edge nearest the middle of the screen: there the crit
+    -- grows from it toward your character. Lines lined up on the far edge (Right on Outgoing,
+    -- Left on Incoming) would send a flipped crit out of the box and off the screen, so there
+    -- it lines up with them instead.)
+    o.besideLines = o.sticky and a.def.dir ~= 0 and o.inward == a.def.dir or false
+    if o.besideLines then
         anchor = (justify == "LEFT" and "RIGHT") or (justify == "RIGHT" and "LEFT") or "CENTER"
     end
     if o.anchor ~= anchor then
@@ -906,7 +911,7 @@ function BT:Animate(now)
                     if a.def.dir == 0 then
                         y = o.size + o.slot * (o.size + 4)        -- above the notifications
                     else
-                        x = -a.def.dir * 14                       -- beside the scrolling lines
+                        if o.besideLines then x = -a.def.dir * 14 end   -- beside the scrolling lines
                         y = -h / 2 + o.slot * (o.size + 4)
                     end
                     if t < 0.15 then scale = 1 + 0.7 * (1 - t / 0.15) end
