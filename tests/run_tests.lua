@@ -4499,12 +4499,29 @@ assertEq(STATE.cvars.floatingCombatTextCombatDamage, "1", "BattleText off: the g
 assertEq(STATE.cvars.floatingCombatTextEnergyGains_v2, "1", "its +mana too")
 SlashCmdList.BATTLETEXTFOREVER("on")
 assertEq(STATE.cvars.floatingCombatTextCombatDamage, "0", "and go again")
-COMBAT = true   -- even when you leave mid-fight
+-- GitHub #50: logging out (and /reload) put them back on, undoing a player's own "off" and
+-- showing them until BattleText hid them again (a whole fight after a /reload in one)
 fire("PLAYER_LOGOUT")
-COMBAT = false
-assertEq(STATE.cvars.floatingCombatTextCombatDamage, "1", "logging out leaves the game's setting as it was")
+assertEq(STATE.cvars.floatingCombatTextCombatDamage, "0", "logging out or /reload leaves them hidden")
+assertEq(BT.db.savedCVars.floatingCombatTextCombatDamage, "1", "what to put back is still kept")
 BT:ApplySettings()   -- (logging back in)
-assertEq(STATE.cvars.floatingCombatTextCombatDamage, "0", "hidden again next time")
+assertEq(STATE.cvars.floatingCombatTextCombatDamage, "0", "hidden next time too")
+assertEq(BT.db.savedCVars.floatingCombatTextCombatDamage, "1", "and the note of what they were isn't lost")
+-- Something else turns one back on (the game, the player's options, /console)
+STATE.cvars.floatingCombatTextCombatDamage_v2 = "1"
+fire("CVAR_UPDATE", "floatingCombatTextCombatDamage_v2", "1")
+assertEq(STATE.cvars.floatingCombatTextCombatDamage_v2, "0", "turned on by something else: hidden again")
+COMBAT = true
+STATE.cvars.floatingCombatTextCombatDamage_v2 = "1"
+fire("CVAR_UPDATE", "floatingCombatTextCombatDamage_v2", "1")
+assertEq(STATE.cvars.floatingCombatTextCombatDamage_v2, "1", "(not in a fight)")
+COMBAT = false
+fire("PLAYER_REGEN_ENABLED")
+assertEq(STATE.cvars.floatingCombatTextCombatDamage_v2, "0", "but when it ends")
+fire("CVAR_UPDATE", "floatingCombatTextCombatDamage_v2", "0")
+assertEq(BT.db.savedCVars.floatingCombatTextCombatDamage_v2, "1", "its hidden value isn't taken for the one to put back")
+fire("CVAR_UPDATE", "nameplateShowAll", "1")
+assertEq(BT.db.savedCVars.nameplateShowAll, nil, "a setting BattleText doesn't hide is left alone")
 BT.db.hideBlizzard = false
 BT:ApplySettings()
 assertEq(STATE.cvars.floatingCombatTextCombatDamage, "1", "option off: put back as it was")

@@ -359,8 +359,10 @@ end
 
 -- The game's own floating numbers, so they aren't shown twice. What they were
 -- set to is remembered, and put back when the option or BattleText is turned
--- off, and whenever you log out (so nothing is left changed if BattleText is
--- removed).
+-- off. Not at logout (GitHub #50): that turned them back on at every logout and
+-- /reload, undoing a player's own "off" and showing them until BattleText hid
+-- them again (a whole fight after a /reload in one). Removing BattleText with the
+-- option on leaves them off; the game's Interface options turn them on again.
 -- Forever names them with "_v2" (the numbers over the mobs you hit and the units
 -- you heal); the older names are kept for a client that still has them. One the
 -- game doesn't have reads as nothing and is skipped.
@@ -431,8 +433,31 @@ function BT:ApplyBlizzardText(restore)
                 end
                 db.savedCVars[cvar] = original
             end
-            if value ~= hidden then pcall(SetCVar, cvar, hidden) end
+            if value ~= hidden then
+                self.settingCVar = true
+                pcall(SetCVar, cvar, hidden)
+                self.settingCVar = nil
+            end
         end
+    end
+end
+
+-- One of the hidden settings changed by something else (the player in the game's options or
+-- with /console, the game itself): that's now the value to put back when the option goes off,
+-- and it's hidden again (a fight waits for PLAYER_REGEN_ENABLED, which applies them all).
+function BT:OnCVarChanged(cvar, value)
+    if self.settingCVar then return end
+    cvar, value = Str(cvar), Str(value)
+    if not cvar or not value then return end
+    local hidden = self:BlizzardHides()[cvar]
+    if not hidden or value == hidden then return end
+    local db = self.db
+    db.savedCVars = db.savedCVars or {}
+    db.savedCVars[cvar] = value
+    if not InCombatLockdown() then
+        self.settingCVar = true
+        pcall(SetCVar, cvar, hidden)
+        self.settingCVar = nil
     end
 end
 
@@ -659,7 +684,7 @@ events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 -- Registered one by one, in case this client doesn't have one of them
 for _, e in ipairs({ "COMBAT_LOG_MESSAGE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-    "PLAYER_LOGOUT",
+    "CVAR_UPDATE",
     "PLAYER_XP_UPDATE", "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "CHAT_MSG_SKILL", "CHAT_MSG_COMBAT_FACTION_CHANGE",
     "CHAT_MSG_COMBAT_HONOR_GAIN" }) do
     pcall(events.RegisterEvent, events, e)
@@ -813,8 +838,8 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         BT:ApplyBlizzardText()
         BT:ApplyFriendPlates()   -- (logged in during a fight: nameplate settings wait for it to end)
         BT:ScanItemShields()   -- (gear changed in the fight is read now)
-    elseif event == "PLAYER_LOGOUT" then
-        BT:ApplyBlizzardText(true)
+    elseif event == "CVAR_UPDATE" then
+        BT:OnCVarChanged(a1, a2)
     elseif event == "PLAYER_ENTERING_WORLD" then
         BT:ScanShield()
         BT:ScanItemShields()

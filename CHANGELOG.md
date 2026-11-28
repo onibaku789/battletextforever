@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.48.1
+
+- **The game's own combat text stays off.** With "Hide the game's own numbers" on, BattleText turned the game's floating combat text back on every time you logged out or reloaded, so it wouldn't stay changed if you removed BattleText. That undid it if you had turned it off yourself, and after a reload during a fight it showed until the fight ended. Now it's only turned back on when you turn that option (or BattleText) off. If something else turns it back on while the option is on, BattleText hides it again. If you remove BattleText with the option on, turn the game's combat text back on in its Interface options. (GitHub #50, thanks to exotraxx.)
+
 ## 1.48.0
 
 - **Heals on your pet show its name** (GitHub #49, thanks to Ethn91081). Mend Pet, Health Funnel or a bandage on your pet now shows as "+120 Mend Pet Fluffy", like heals on other players. If the game hides the name (in dungeons), the last name BattleText read for that pet is used. Turn it off with "Show who you healed" on the Healing tab.
