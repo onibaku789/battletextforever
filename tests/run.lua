@@ -31,6 +31,7 @@ if scenario == "tests/run_tests.lua" then
         "uncolored-loot-count",
         "combat-log-watchdog",
         "combat-log-start-confirmation",
+        "heal-target-identity",
     }) do
         local regression = os.execute(lua .. " tests/regressions/" .. name .. ".lua")
         if regression ~= 0 and regression ~= true then os.exit(1) end
