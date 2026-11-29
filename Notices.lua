@@ -610,8 +610,6 @@ function BT:HookCombatLog()
     self.hooked = true
     log:HookScript("OnShow", function()
         BT:TraceTest("LOG_WINDOW_OPEN")
-        -- Hide the prompt while startup is attempted, but keep checking until
-        -- actual fresh data arrives. A shown window alone can have no filter.
         if not BT.started then
             BT.startRequested = true
             BT.dryActs, BT.dryFrom = 0, nil

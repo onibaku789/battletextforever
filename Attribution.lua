@@ -993,7 +993,10 @@ function BT:OnSpellcast(spellId)
         self.selfHots[name] = { id = id, name = name, at = GetTime(), period = dot.period, school = dot.school }
         dot = nil
     end
-    local key = dot and (dot.heal and self:HelpedKey() or UnitKey("target"))   -- (a heal: on the friend it went to)
+    local key
+    if dot then
+        if dot.heal then key = self:HelpedKey() else key = UnitKey("target") end
+    end
     if key then
         self.dots = self.dots or {}
         self.dots[key] = self.dots[key] or {}
@@ -1774,6 +1777,7 @@ end
 function BT:StartArea(name, id)
     local spell = self.areaSpells[name]
     if not spell then return end
+    if spell.how == "either" and not self:HelpedUnit() then return end
     local now = GetTime()
     local ends = now + spell.time
     local old = self.areaOn and self.areaOn[name]
@@ -3082,9 +3086,8 @@ function BT:OnCombatLogMessage(message, _, _, _, order)
     if not self.started or self.startRequested or (self.dryActs or 0) >= 3 then
         self:TraceTest("LOG_RESUMED")
     end
-    -- Any fresh line proves flow; replayed history does not.
     self.dryActs, self.dryFrom = 0, nil
-    self.startRequested = nil   -- a fresh line confirms the attempt
+    self.startRequested = nil
     if not self.started then
         self.started = true   -- the lines are flowing
         self:UpdateStartButton()

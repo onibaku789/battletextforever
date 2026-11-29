@@ -259,13 +259,14 @@ function BT:OnInterrupted(unit, castGUID, spellId, interruptedBy, castBarID)
         local old = self.interrupted[i]
         if now - old.at > 1 then
             table.remove(self.interrupted, i)
-        elseif cast and old.cast then
-            if cast == old.cast then duplicate = true end
-        elseif bar and old.bar == bar then
-            -- A bar ID is a fallback for hidden cast GUIDs, scoped to its unit.
-            local same = guid and old.guid and guid == old.guid
-            if not (guid and old.guid) then same = Flag(UnitIsUnit, unit, old.unit) end
-            if same then duplicate = true end
+        else
+            local same
+            if cast and old.cast then same = cast == old.cast
+            else same = bar and guid and old.bar == bar and old.guid == guid end
+            if same then
+                old.cast, old.bar, old.guid = old.cast or cast, old.bar or bar, old.guid or guid
+                duplicate = true
+            end
         end
     end
     if duplicate then
@@ -273,9 +274,8 @@ function BT:OnInterrupted(unit, castGUID, spellId, interruptedBy, castBarID)
         return
     end
     self:TraceTest("INTERRUPT_SHOWN", unit, "pet", pet, "cast", cast ~= nil, "bar", bar ~= nil)
-    -- Without either identifier there is no evidence two events are one cast.
-    if cast or bar then
-        self.interrupted[#self.interrupted + 1] = { cast = cast, bar = bar, guid = guid, unit = unit, at = now }
+    if cast or (bar and guid) then
+        self.interrupted[#self.interrupted + 1] = { cast = cast, bar = bar, guid = guid, at = now }
     end
     local kick = self.kick
     self.kick = nil

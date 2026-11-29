@@ -221,7 +221,7 @@ end
 
 -- The fight's totals, for the summary when it ends (only numbers the game lets be read)
 function BT:CountFight(what, n, fight)
-    if fight == nil then fight = self.fight end   -- false means it happened outside combat
+    if fight == nil then fight = self.fight end
     local f = not self.testing and fight   -- (sample text isn't the fight's)
     if f and type(n) == "number" and n > 0 then f[what] = f[what] + n end
 end
@@ -282,8 +282,6 @@ function BT:FightLine(f)
     return L["%s in %ss"]:format(table.concat(parts, ", "), f.secs)
 end
 
--- Frame queues and attribution timers retain the fight they came from. The
--- summary closes at combat end and is published once their work has settled.
 function BT:RetainFightEvent(f)
     if f then f.pending = (f.pending or 0) + 1 end
 end
@@ -656,16 +654,15 @@ function BT:ShowCombat(info)
         local healColor = self:CritColor("heal", rule and rule.color or C.heal, info.crit, info.amount)
         if info.toMe then
             if mine then
-                self:NoteSelfHeal(info.amount, info.overheal)
-                self:CountFight("heal", info.amount)
-                self:CountSpell(info.spell or L["Unnamed heal"], info.amount, info.crit, true, spellIcon)
+                local fight = self:NoteSelfHeal(info.amount, info.overheal)
+                self:CountFight("heal", info.amount, fight)
+                self:CountSpell(info.spell or L["Unnamed heal"], info.amount, info.crit, true, spellIcon, fight)
             elseif pet then
                 self:TraceTest("PET_HEAL_LOG", info.amount)
-                -- Pet lines also arrive with My actions: consume just this heal's
-                -- UNIT_COMBAT counterpart, without claiming all incoming heals.
                 self:NoteSelfHeal(info.amount, info.overheal)
             else
-                self:NoteLogIncoming("heal")   -- (your pet's heal on you comes with "My actions" + Pet)
+                self:NoteSelfHeal(info.amount, info.overheal)
+                self:NoteLogIncoming("heal")
             end
             if nothing or not self:HealShown(info.amount) or (rule and rule.hide) then return true end
             if db.inHeals then
@@ -737,17 +734,77 @@ function BT:NoteSelfHeal(amount, overheal)
     self.selfHeals = list
     local now = GetTime()
     while list[1] and now - list[1].time > 0.6 do table.remove(list, 1) end
-    list[#list + 1] = { time = now, amount = Num(amount), total = (Num(amount) or 0) + (Num(overheal) or 0) }
+    local heal = { time = now, amount = Num(amount), total = (Num(amount) or 0) + (Num(overheal) or 0) }
+    local matched, coveredAt
+    for _, event in ipairs(self.pendingSelfHeals or {}) do
+        if not event.logged and (event.amount == nil or heal.amount == nil
+            or event.amount == heal.amount or event.amount == heal.total) then
+            matched = event
+            break
+        end
+    end
+    local covered = self.coveredHeals
+    if covered then
+        while covered[1] and now - covered[1].time > 0.6 do table.remove(covered, 1) end
+        for i, event in ipairs(covered) do
+            if (not matched or event.serial < matched.serial)
+                and (event.amount == nil or heal.amount == nil
+                    or event.amount == heal.amount or event.amount == heal.total) then
+                matched, coveredAt = event, i
+                break
+            end
+        end
+    end
+    if matched then
+        if coveredAt then
+            table.remove(covered, coveredAt)
+        else
+            matched.logged, heal.event = heal, matched
+            list[#list + 1] = heal
+        end
+        return matched.fight
+    end
+    list[#list + 1] = heal
+    return self.fight or false
 end
 
-function BT:TakeSelfHeal(n)
+function BT:NewHealEvent(n, fight)
+    if fight == nil then fight = self.fight or false end
+    self.healEventNumber = (self.healEventNumber or 0) + 1
+    return { time = GetTime(), amount = n, fight = fight, serial = self.healEventNumber }
+end
+
+function BT:NoteCoveredHeal(n, fight)
+    if self:TakeSelfHeal(n) then return end
+    local event = self:NewHealEvent(n, fight)
+    self.coveredHeals = self.coveredHeals or {}
+    self.coveredHeals[#self.coveredHeals + 1] = event
+    self:AfterFightEvent(event.fight, 0.6, function()
+        for i, covered in ipairs(BT.coveredHeals or {}) do
+            if covered == event then table.remove(BT.coveredHeals, i) break end
+        end
+    end)
+end
+
+function BT:TakeSelfHeal(n, event)
+    if event then
+        for i, pending in ipairs(self.pendingSelfHeals or {}) do
+            if pending == event then table.remove(self.pendingSelfHeals, i) break end
+        end
+    end
     local list = self.selfHeals
     if not list then return false end
     local now = GetTime()
     while list[1] and now - list[1].time > 0.6 do table.remove(list, 1) end
+    if event and event.logged then
+        for i, heal in ipairs(list) do
+            if heal == event.logged then table.remove(list, i) break end
+        end
+        return true
+    end
     for i, heal in ipairs(list) do
         -- (an amount the game hides can't be compared: then any of yours just now is it)
-        if n == nil or heal.amount == nil or heal.amount == n or heal.total == n then
+        if not heal.event and (n == nil or heal.amount == nil or heal.amount == n or heal.total == n) then
             table.remove(list, i)
             return true
         end
@@ -762,6 +819,7 @@ end
 -- as it lands (Regrowth) leaves a buff, so it's learned as one (SeenBuffs), but it's a heal.
 local HEAL_CAST_TIME = 0.3
 function BT:NoteHealCast(id, name)
+    if not self:HelpedUnit() then self.healCast = nil return end
     -- (the server's own cast of the same name, just after Holy Shock's: the same one)
     local was = self.healCast
     if was and was.name == name and GetTime() - was.at < 0.05 then return end
@@ -873,7 +931,10 @@ function BT:OnSpellSent(target, spellId)
         self:Record("SENT " .. tostring(id) .. " to " .. tostring(unit or "?") .. why
             .. (shape and (" [sent " .. shape .. "]") or ""))
     end
-    if not unit then return end
+    if not unit then
+        if ambiguousName then self.sent = { at = GetTime(), id = id, name = name, ambiguous = true } end
+        return
+    end
     local ok, guid = pcall(UnitGUID, unit)
     self.sent = { at = GetTime(), id = id, name = name, unit = LastingUnit(unit), guid = ok and Str(guid) or nil,
         me = Flag(UnitIsUnit, unit, "player"), help = CanHelp(unit) }
@@ -896,6 +957,7 @@ function BT:HelpedUnit()
     local d = self.dest
     if d and d.at == GetTime() then
         local s = d.sent
+        if s.ambiguous then return nil, s end
         if s.me then return "player", s end
         if s.help then return s.unit, s end
         -- (sent to an enemy: as below)
@@ -913,6 +975,7 @@ end
 -- What to know the friend your helpful cast went to by (as UnitKey has it)
 function BT:HelpedKey()
     local unit, s = self:HelpedUnit()
+    if not unit then return nil end
     if s and s.guid then return s.guid end
     local ok, guid = pcall(UnitGUID, unit)
     guid = ok and Str(guid) or nil
@@ -1166,13 +1229,20 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
         end
     elseif action == "HEAL" then
         local at, fight = GetTime(), self.fight or false
-        self:GraveHealLanded(at, Num(school))   -- (Touch of the Grave's hit on the mob comes with it)
-        if self:LogCovers("heal") then return end
+        self:GraveHealLanded(at, Num(school))
+        if self:LogCovers("heal") then
+            self:NoteCoveredHeal(n, fight)
+            return
+        end
+        if self:TakeSelfHeal(n) then return end
+        local event = self:NewHealEvent(n, fight)
+        self.pendingSelfHeals = self.pendingSelfHeals or {}
+        self.pendingSelfHeals[#self.pendingSelfHeals + 1] = event
         -- Your own heals on yourself also come from the combat log, with the
         -- spell's name. Wait a moment to see whether this is one of those.
         -- (Even with "Heals you get" off: a heal of yours still counts in the fight.)
         local function show()
-            if BT:TakeSelfHeal(n) then return end   -- the log's line showed it, with the spell's name
+            if BT:TakeSelfHeal(n, event) then return end   -- the log's line showed it, with the spell's name
             if BT:LogDelivers("heal") then return end   -- the log's line for it arrived meanwhile
             -- Touch of the Grave's (its hit just named), or a heal you cast on yourself just
             -- then (Holy Light): named after it

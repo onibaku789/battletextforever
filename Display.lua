@@ -356,8 +356,6 @@ function BT:SelectArea(a)
         self.nudgeKeys = keys
     end
     if a then for _, edge in ipairs(a.mover.selected) do edge:Show() end end
-    -- This is an unprotected frame: hiding it releases input even in combat,
-    -- when EnableKeyboard and SetPropagateKeyboardInput cannot be changed.
     if keys then keys:SetShown(a ~= nil) end
     if keys and not InCombatLockdown() then
         if keys.SetPropagateKeyboardInput then pcall(keys.SetPropagateKeyboardInput, keys, true) end

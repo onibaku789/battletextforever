@@ -10060,6 +10060,56 @@ step("the lines stop after they've started (review L1), and heals on the group w
     clear()
 end)()
 
+step("fresh combat log lines and combat boundaries reset the outage watchdog")
+;(function()
+    clear()
+    local blocked = #BLOCKED
+    BT.startHidden, BT.startNeeded, BT.startButton.wanted = nil, nil, nil
+    BT.db.debug = false
+    BT:NoteHiddenLine(GetTime())
+    BT.started = true
+    COMBAT = true
+    fire("PLAYER_REGEN_DISABLED")
+    for i = 1, 12 do
+        fire("COMBAT_LOG_MESSAGE", hit("Claw", 16827, 10), nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+        fire("PLAYER_SWING", 2.6, 0)
+        assertEq(BT.started, true, "fresh readable lines prevent a false outage")
+        Advance(3)
+    end
+    for _, line in ipairs({ "unparsed but fresh", Secret("a hidden line") }) do
+        BT.dryActs, BT.dryFrom = 7, GetTime() - 30
+        fire("COMBAT_LOG_MESSAGE", line, nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+        assertEq(BT.dryActs, 0, "fresh unparsed and hidden lines reset the count too")
+        assertEq(BT.dryFrom, nil, "fresh lines reset elapsed time too")
+    end
+    BT.dryActs, BT.dryFrom = 7, GetTime() - 30
+    local from = BT.dryFrom
+    fire("COMBAT_LOG_MESSAGE", hit("Claw", 16827, 10), nil, nil, nil, Enum.CombatLogMessageOrder.Oldest)
+    assertEq(BT.dryActs, 7, "replayed history does not reset the count")
+    assertEq(BT.dryFrom, from, "replayed history does not reset elapsed time")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT.dryActs, 0, "combat end clears the partial gap")
+    assertEq(BT.dryFrom, nil, "combat end clears elapsed time")
+    Advance(100)
+    BT.dryActs, BT.dryFrom = 7, GetTime() - 30
+    COMBAT = true
+    fire("PLAYER_REGEN_DISABLED")
+    assertEq(BT.dryActs, 0, "combat start clears a stale count")
+    assertEq(BT.dryFrom, nil, "combat start clears stale elapsed time")
+    for i = 1, 8 do fire("PLAYER_SWING", 2.6, 0) Advance(3) end
+    assertEq(BT.started, nil, "a real outage is still detected")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT.startButton:IsShown(), true, "a real outage offers restart")
+    fire("COMBAT_LOG_MESSAGE", Secret("a hidden line"), nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+    assertEq(BT.started, true, "fresh hidden traffic recovers")
+    assertEq(BT.startButton:IsShown(), false, "recovery hides the Start button")
+    assertEq(#BLOCKED, blocked, "the watchdog does not perform protected actions in combat")
+    assertClean("after the watchdog regression")
+    clear()
+end)()
+
 step("a hit for nothing never shows as \"Heroic Strike 0\" (Tyler, in game)")
 ;(function()
     STATE.group = false
@@ -10647,6 +10697,777 @@ step("crits above their area")
     Advance(0.5)
     assertEq(a.active[1].__pos[2], -math.floor(BT:AreaHeight(a) / 2), "off: mid-height, as before")
     clear()
+end)()
+
+step("plain amounts keep numeric names separate")
+;(function()
+    clear()
+    local blocked, violations = #BLOCKED, #VIOLATIONS
+    for _, written in ipairs({ "1,234", "1.234", "1 234", "1\194\160234", "1\226\128\175234", "1'234", "1234" }) do
+        for _, event in ipairs({ {"hit", "damage", "Fire"}, {"healed", "heal", "Nature"}, {"energized", "energize", "Mana"} }) do
+            local got = Parser:Parse("Your Spell " .. event[1] .. " You " .. written .. " " .. event[3] .. ".")
+            assertEq(got.amount, 1234, "whole localized amount: " .. written)
+            assertEq(got.toMe, true, "amount separators do not become part of destination")
+            assertEq(got.unit, event[3], "school or power preserved")
+        end
+    end
+    assertEq(Parser:Parse("Your Fireball hit Target 1234567 Fire.").amount, 1234567, "ungrouped amount")
+    assertEq(Parser:Parse("Your Fireball hit [Target] 1 234 567 Fire. (Critical)").amount, 1234567, "multiple groups")
+    assertEq(Parser:Parse("Your Fireball hit Mob 12 34 Fire.").amount, 34, "digits in a name are not a thousands group")
+    assertEq(Parser:Parse("Your Fireball hit [Target] 1 234.").amount, 1234, "amount without school")
+    assertEq(Parser:Parse("Your Fireball hit You 1 234 Fire. (12 Absorbed)").absorbed, 12, "partial amount preserved")
+    assertEq(Parser:Parse("Your Fireball hit Unit-7 123 Fire.").amount, 123, "a numeric name suffix is not part of the amount")
+    assertEq(Parser:Parse("Your Fireball hit [Mob 12] 345 Fire.").amount, 345, "an enclosed numeric name is unambiguous")
+    assertEq(Parser:Parse("Your Fireball hit [Mob 12] 1 345 Fire.").amount, 1345, "an enclosed numeric name with a grouped amount")
+    assertEq(Parser:Parse("Your Fireball hit Mob 12 345 Fire."), nil, "ambiguous plain text does not invent an amount")
+    assertEq(Parser:Parse("Your Fireball hit Target 1 234 Fire."), nil, "spaces alone do not identify a destination boundary")
+    assertEq(Parser:Parse("Your Fireball hit [Target] 1,234 Fire.").amount, 1234, "non-space grouping retains the amount")
+    assertEq(Parser:Parse("Your Fireball hit Unit-7 1234 Fire.").amount, 1234, "an ungrouped four-digit amount")
+
+    assertEq(#BLOCKED, blocked, "no protected action in combat")
+    assertEq(#VIOLATIONS, violations, "no game API violations")
+    clear()
+end)()
+
+step("layout keyboard capture ends under combat lockdown")
+;(function()
+    clear()
+    local blocked, violations = #BLOCKED, #VIOLATIONS
+    local locked = BT.db.locked
+    BT.db.locked = false
+    BT:SelectArea(BT.areas.outgoing)
+    local keys = BT.nudgeKeys
+    keys.__scripts.OnKeyDown(keys, "UP")
+    assertEq(keys.__propagate, false, "arrow is consumed while editing")
+    COMBAT = true
+    fire("PLAYER_REGEN_DISABLED")
+    assertEq(BT.selectedArea, nil, "selection released")
+    assertEq(keys:IsVisible(), false, "keyboard frame cannot consume combat keys")
+    keys.__scripts.OnKeyDown(keys, "W")
+    assertEq(keys:IsVisible(), false, "late key events keep it hidden")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    BT:SelectArea(BT.areas.outgoing)
+    assertEq(keys:IsVisible(), true, "editing works after combat")
+    assertEq(keys.__propagate, true, "keys propagate before the next arrow")
+    keys.__scripts.OnKeyDown(keys, "RIGHT")
+    assertEq(keys.__propagate, false, "arrows still move the selected area")
+    BT:SelectArea(nil)
+    assertEq(keys:IsVisible(), false, "deselection hides the keyboard listener")
+    assertEq(keys.__keyboard, false, "keyboard disabled outside combat")
+
+    assertEq(#BLOCKED, blocked, "no protected action in combat")
+    assertEq(#VIOLATIONS, violations, "no game API violations")
+    BT.db.locked = locked
+    BT:ApplyAreas()
+    clear()
+end)()
+
+step("settings changes wait for combat and the profile switch shows the active settings")
+;(function()
+    clear()
+    assertEq(COMBAT, false, "settings regression starts outside combat")
+    local blocked = #BLOCKED
+    local savedShared, savedChar, savedDB = BattleTextForeverDB, BattleTextForeverCharDB, BT.db
+    local savedClass, savedCVars = STATE.class, STATE.cvars
+    local savedFight, savedLastFight = BT.fight, BT.lastFight
+    local savedSchools, savedSeen = BT.spellSchool, BT.schoolSeen
+    local savedPending = BT.pendingSettings
+    STATE.cvars = {}
+    for key, value in pairs(savedCVars) do STATE.cvars[key] = value end
+    BattleTextForeverDB, BattleTextForeverCharDB = {}, {}
+    BT.fight, BT.pendingSettings = nil, nil
+    fire("ADDON_LOADED", ADDON)
+    STATE.class = "PRIEST"
+    STATE.cvars.nameplateShowFriendlyPlayers = "0"
+    STATE.cvars.nameplateShowOnlyNameForFriendlyPlayerUnits = "0"
+    BT.db.friendPlates, BT.db.outHeals = true, true
+    BT:ApplySettings()
+    assertEq(STATE.cvars.nameplateShowFriendlyPlayers, "1", "addon enabled friendly names")
+    BT.db.fontSize = 39
+    COMBAT = true
+    BT:ResetAll()
+    assertEq(BT.db.fontSize, 39, "reset waits for protected restoration")
+    assertEq(BT.db.savedPlateCVars.nameplateShowFriendlyPlayers, "0", "original value survives combat")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT.db.fontSize, BT.DEFAULTS.fontSize, "reset completes after combat")
+    BT.db.friendPlates = false
+    BT:ApplyFriendPlates()
+    assertEq(STATE.cvars.nameplateShowFriendlyPlayers, "0", "original setting can still be restored")
+    COMBAT = true
+    BT:SetOwnSettings(true)
+    BT:ResetAll()
+    BT:SetOwnSettings(false)
+    assertEq(BT:OwnSettings(), false, "profile changes wait too")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT:OwnSettings(), false, "queued changes preserve request order")
+    assertEq(BattleTextForeverCharDB.settings.fontSize, BT.DEFAULTS.fontSize, "reset affected the queued character profile")
+
+    BT.db.fontSize = 22
+    if not BT.config then BT:BuildConfig() end
+    BT:RefreshConfig()
+    local shared = BT.db
+    local own = BT.config.ownSwitch
+    local font
+    for _, frame in ipairs(ALL_FRAMES) do
+        if frame.key == "fontSize" and inWindow(frame) then font = frame break end
+    end
+    assert(font, "font size slider exists")
+    assertEq(own:IsOn(), false, "the profile switch begins on shared settings")
+    COMBAT = true
+    own.__scripts.OnClick(own)
+    assertEq(own:IsOn(), BT:OwnSettings(), "the profile switch shows the active profile while queued")
+    assertEq(own:IsOn(), false, "the pending character profile is not shown as active")
+    own.__scripts.OnClick(own)
+    assertEq(own:IsOn(), false, "repeated requests keep the active profile visible")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    BT:RefreshConfig()
+    assertEq(own:IsOn(), true, "the profile switch updates when the queued change completes")
+    assertEq(BT:OwnSettings(), true, "repeated clicks do not undo the queued switch")
+    font:SetValue(30)
+    assertEq(BT.db.fontSize, 30, "the slider edits the selected character profile")
+    assertEq(shared.fontSize, 22, "character-only edits leave shared settings intact")
+    COMBAT = true
+    own.__scripts.OnClick(own)
+    assertEq(own:IsOn(), true, "returning to shared settings still shows the active character profile")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    BT:RefreshConfig()
+    assertEq(own:IsOn(), false, "the switch shows shared settings after the request completes")
+    assertEq(BT.db.fontSize, 22, "the shared font was preserved")
+    assertEq(BT.pendingSettings, nil, "the settings queue is drained")
+    assertEq(#BLOCKED, blocked, "no protected action in combat")
+    clear()
+    BattleTextForeverDB, BattleTextForeverCharDB, BT.db = savedShared, savedChar, savedDB
+    STATE.class, STATE.cvars = savedClass, savedCVars
+    BT.fight, BT.lastFight = savedFight, savedLastFight
+    BT.spellSchool, BT.schoolSeen, BT.pendingSettings = savedSchools, savedSeen, savedPending
+    BT:ApplySettings()
+    BT:RefreshConfig()
+    assertClean("after the deferred settings regression")
+end)()
+
+step("heal recipient identity remains unambiguous through cast completion")
+;(function()
+    clear()
+    local stateKeys = { "who", "unit", "spellNames", "helpful", "class", "restrictedMap", "group" }
+    local stateWas = {}
+    for _, key in ipairs(stateKeys) do stateWas[key] = STATE[key] end
+    local function copy(t)
+        local out = {}
+        for key, value in pairs(t or {}) do out[key] = value end
+        return out
+    end
+    STATE.who, STATE.unit, STATE.spellNames = {}, copy(STATE.unit), copy(STATE.spellNames)
+    STATE.helpful, STATE.restrictedMap, STATE.group = {}, false, false
+    local fields = { "sent", "dest", "dots", "selfHots", "healCast", "friendHeal", "mending", "vigil",
+        "vigilHeal", "areaOn", "flying", "thrown", "buffShields", "lastCast", "healsLiveAt", "seq",
+        "flushing", "actTimes", "actedInFight", "strangerHeal", "dryActs", "dryFrom", "hiddenSeen",
+        "hiddenAt", "groupAt", "grouped", "fight" }
+    local was = {}
+    for _, key in ipairs(fields) do was[key], BT[key] = BT[key], nil end
+    local combatWas, debugWas = COMBAT, BT.db.debug
+    COMBAT, BT.db.debug = false, false
+    STATE.unit.aliceA = { name="Alice-RealmA", guid="Player-1-AAAA", enemy=false }
+    STATE.unit.aliceB = { name="Alice-RealmB", guid="Player-2-BBBB", enemy=false }
+    STATE.who.target, STATE.who.party1 = "aliceA", "aliceB"
+    BT:OnSpellSent("Alice-RealmB", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "full identity wins over earlier short name")
+    BT:OnSpellSent("Alice", 139)
+    assertEq(BT.sent and BT.sent.ambiguous, true, "ambiguous short names remain explicitly unknown")
+    assertEq(BT.sent.guid, nil, "ambiguous short names have no guessed GUID")
+    STATE.who.target = nil
+    BT:OnSpellSent("alice", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "unique short names remain supported")
+    STATE.who.mouseover = "aliceB"
+    BT:OnSpellSent("Alice", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "aliases for one unit are not ambiguity")
+    STATE.who.target = "aliceA"
+    BT:OnSpellSent("Player-2-BBBB", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "exact GUID remains supported")
+    local oldName = UnitName
+    rawset(_G, "UnitName", function(u)
+        local n = oldName(u)
+        if type(n)=="string" then local first,realm=n:match("^(.-)%-(.+)$"); if first then return first,realm end end
+        return n
+    end)
+    BT:OnSpellSent("Alice-RealmB", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "separate UnitName realm is respected")
+    rawset(_G, "UnitName", oldName)
+
+    STATE.class = "PRIEST"
+    STATE.spellNames[139], STATE.spellNames[5185] = "Renew", "Healing Touch"
+    STATE.spellNames[33076], STATE.spellNames[1310911], STATE.spellNames[402174] = "Prayer of Mending", "Light's Vigil", "Penance"
+    STATE.helpful = { [139]=true, [5185]=true, [33076]=true, [1310911]=true, [402174]=true }
+    STATE.who.target, STATE.who.party1, STATE.who.mouseover = "aliceA", "aliceB", nil
+    BT:OnSpellSent("Alice", 139)
+    BT:OnSpellcast(139)
+    assertEq(BT:HelpedUnit(), nil, "ambiguous recipient survives cast completion")
+    assertEq(BT:HelpedKey(), nil, "ambiguous recipient has no target fallback")
+    assertEq(BT.dots and BT.dots["Player-1-AAAA"] and BT.dots["Player-1-AAAA"].Renew, nil, "ambiguous Renew is not tracked on the target")
+    assertEq(BT.selfHots and BT.selfHots.Renew, nil, "ambiguous Renew is not tracked on the player")
+    BT:OnSpellSent("Alice", 5185)
+    BT:OnSpellcast(5185)
+    assertEq(BT.friendHeal, nil, "ambiguous direct heal has no friend tracker")
+    assertEq(BT.healCast, nil, "ambiguous direct heal has no self tracker")
+    for _, id in ipairs({33076, 1310911, 402174}) do
+        BT:OnSpellSent("Alice", id)
+        BT:OnSpellcast(id)
+    end
+    assertEq(BT.mending, nil, "ambiguous Mending has no unrestricted tracker")
+    assertEq(BT.vigil, nil, "ambiguous Vigil has no unrestricted tracker")
+    assertEq(BT.areaOn and BT.areaOn.Penance, nil, "ambiguous Penance has no guessed channel target")
+    STATE.who.target, STATE.who.party1, STATE.who.party2 = nil, "aliceA", "aliceB"
+    BT:OnSpellSent("Alice", 139)
+    BT:OnSpellcast(139)
+    assertEq(BT:HelpedUnit(), nil, "absence of target does not turn an ambiguous heal into a self heal")
+    assertEq(BT.selfHots and BT.selfHots.Renew, nil, "no target does not create a guessed self HoT")
+    BT:OnSpellSent("Alice", 5185)
+    BT:OnSpellcast(5185)
+    assertEq(BT.healCast, nil, "no target does not create a guessed self direct heal")
+    Advance(0.1)
+    BT.sent = nil
+    BT:OnSpellcast(139)
+    assertEq(BT:HelpedUnit(), "player", "no SENT information retains legacy self fallback")
+    assertEq(BT.selfHots.Renew.name, "Renew", "no SENT information still tracks self HoTs")
+    Advance(0.1)
+    STATE.who.target = "aliceA"
+    BT:OnSpellSent("Alice-RealmB", 139)
+    BT:OnSpellcast(139)
+    assertEq(BT.dots["Player-2-BBBB"].Renew.name, "Renew", "qualified recipient tracks the correct HoT")
+    Advance(0.1)
+    BT.sent = nil
+    BT:OnSpellcast(139)
+    assertEq(BT.dots["Player-1-AAAA"].Renew.name, "Renew", "no SENT information retains legacy target fallback")
+    clear()
+    for _, key in ipairs(fields) do BT[key] = was[key] end
+    for _, key in ipairs(stateKeys) do STATE[key] = stateWas[key] end
+    COMBAT, BT.db.debug = combatWas, debugWas
+end)()
+
+step("interrupt aliases retain stable cast and unit identities")
+;(function()
+    clear()
+    local stateKeys = { "who", "unit", "pet", "restrictedMap" }
+    local stateWas = {}
+    for _, key in ipairs(stateKeys) do stateWas[key] = STATE[key] end
+    local unitCopy = {}
+    for key, value in pairs(STATE.unit) do unitCopy[key] = value end
+    STATE.who, STATE.unit, STATE.restrictedMap = {}, unitCopy, false
+    local fields = { "Notify", "interrupted", "kick", "petName", "petGUID" }
+    local was = {}
+    for _, key in ipairs(fields) do was[key] = BT[key] end
+    BT.interrupted, BT.kick = nil, nil
+    local enabled = BT.db.nInterrupts
+    BT.db.nInterrupts = true
+    STATE.pet = true
+    STATE.unit.casterA = { enemy=true, guid="Creature-0-1-2-3-4-000099" }
+    STATE.unit.casterB = { enemy=true, guid="Creature-0-1-2-3-4-000098" }
+    STATE.who.target, STATE.who.nameplate1, STATE.who.nameplate2 = "casterA", "casterA", "casterB"
+    local notices = {}
+    BT.Notify = function(_, text) notices[#notices+1] = text end
+    local function interrupted(unit, cast, bar, by)
+        fire("UNIT_SPELLCAST_INTERRUPTED", unit, cast, 116, by or UnitGUID("player"), bar)
+    end
+    interrupted("target", Secret("cast-a"), 101)
+    interrupted("nameplate1", Secret("cast-a"), 101)
+    assertEq(#notices, 1, "aliases of one hidden cast appear once")
+    interrupted("nameplate2", Secret("cast-b"), 102, UnitGUID("pet"))
+    assertEq(#notices, 2, "distinct hidden casts do not share one dedup key")
+    interrupted("target", Secret("cast-c"), 103)
+    assertEq(#notices, 3, "second cast on the same target is preserved")
+    interrupted("nameplate2", Secret("cast-d"), 103)
+    assertEq(#notices, 4, "bar IDs are scoped to the unit")
+    interrupted("target", "Cast-readable", 104)
+    interrupted("nameplate1", "Cast-readable", nil)
+    assertEq(#notices, 5, "readable cast GUID remains the primary identity")
+    interrupted("target", Secret("cast-e"), Secret(105))
+    interrupted("nameplate2", nil, nil)
+    assertEq(#notices, 7, "unknown identities never suppress unrelated interrupts")
+    interrupted("target", "Cast-other-player", 106, "Player-9-OTHER")
+    assertEq(#notices, 7, "ownership still excludes someone else's interrupt")
+    Advance(1.1)
+    interrupted("target", Secret("later-cast"), 101)
+    assertEq(#notices, 8, "expired identities are discarded")
+
+    BT.interrupted, notices = nil, {}
+    STATE.who.target, STATE.who.nameplate1, STATE.who.focus = "casterA", "casterA", "casterA"
+    interrupted("target", Secret("Cast-upgrade"), 201)
+    interrupted("nameplate1", "Cast-upgrade", 201)
+    interrupted("focus", "Cast-upgrade", nil)
+    assertEq(#notices, 1, "a matched alias retains its newly readable cast GUID")
+    BT.interrupted, notices = nil, {}
+    local oldGUID = UnitGUID
+    local hiddenUnit = true
+    rawset(_G, "UnitGUID", function(unit)
+        local guid = oldGUID(unit)
+        if hiddenUnit and (unit == "target" or unit == "nameplate1" or unit == "focus") then return Secret(guid) end
+        return guid
+    end)
+    interrupted("target", "Cast-guid-upgrade", 202)
+    hiddenUnit = false
+    interrupted("nameplate1", "Cast-guid-upgrade", 202)
+    interrupted("focus", Secret("Cast-guid-upgrade"), 202)
+    assertEq(#notices, 1, "a readable cast GUID can establish the unit identity for later aliases")
+    BT.interrupted, notices, hiddenUnit = nil, {}, true
+    interrupted("target", Secret("Cast-target-before"), 203)
+    Advance(0.1)
+    STATE.who.target = "casterB"
+    interrupted("target", Secret("Cast-target-after"), 203)
+    assertEq(#notices, 2, "a reused target token cannot establish historical unit identity")
+    assertEq(#BT.interrupted, 0, "a bar without a readable unit GUID is not retained as an identity")
+    rawset(_G, "UnitGUID", oldGUID)
+    clear()
+    for _, key in ipairs(fields) do BT[key] = was[key] end
+    for _, key in ipairs(stateKeys) do STATE[key] = stateWas[key] end
+    BT.db.nInterrupts = enabled
+end)()
+
+step("opening the combat log needs fresh data to confirm startup")
+;(function()
+    clear()
+    assertEq(COMBAT, false, "startup regression begins outside combat")
+    local blocked = #BLOCKED
+    local enabled, debug, reminder = BT.db.enabled, BT.db.debug, BT.db.startReminder
+    local selected = FCFDock_GetSelectedWindow(GENERAL_CHAT_DOCK)
+    local keys = { "started", "hiddenSeen", "startRequested", "startNeeded", "startHidden",
+        "startPending", "startReminded", "startFailSaid", "dryActs", "dryFrom", "actedInFight",
+        "actTimes", "fight", "lastFight" }
+    local saved = {}
+    for _, key in ipairs(keys) do saved[key] = BT[key] BT[key] = nil end
+    BT.db.enabled, BT.db.debug, BT.db.startReminder = true, false, false
+    ClickTab(ChatFrame1Tab)
+    BT:UpdateStartButton()
+    ClickTab(ChatFrame2Tab)
+    assertEq(BT.startRequested, true, "opening the window starts an unconfirmed attempt")
+    COMBAT = true
+    for i = 1, 8 do BT:NoteAction(GetTime()) Advance(3) end
+    assertEq(BT.started, nil, "a window with no live log does not stay started forever")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT.startButton:IsShown(), true, "failed startup can be retried")
+    ClickTab(ChatFrame1Tab)
+    ClickTab(ChatFrame2Tab)
+    assertEq(BT.startRequested, true, "retry still needs live data")
+    fire("COMBAT_LOG_MESSAGE", "unparsed fresh line", nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+    assertEq(BT.startRequested, nil, "fresh data confirms the startup attempt")
+    assertEq(BT.started, true, "confirmed startup remains running")
+    assertEq(BT.startButton:IsShown(), false, "confirmed startup hides restart")
+    BT.started, BT.startRequested = nil, true
+    fire("COMBAT_LOG_MESSAGE", "history", nil, nil, nil, Enum.CombatLogMessageOrder.Oldest)
+    assertEq(BT.startRequested, true, "history never confirms startup")
+    assertEq(BT.started, nil, "history does not mark startup complete")
+    assertEq(#BLOCKED, blocked, "startup checks perform no protected actions in combat")
+    clear()
+    local tab = selected == ChatFrame2 and ChatFrame2Tab or selected == ChatFrame3 and ChatFrame3Tab or ChatFrame1Tab
+    ClickTab(tab)
+    BT.db.enabled, BT.db.debug, BT.db.startReminder = enabled, debug, reminder
+    for _, key in ipairs(keys) do BT[key] = saved[key] end
+    BT:UpdateStartButton()
+    BT:SetStartMacro()
+    assertClean("after the startup confirmation regression")
+end)()
+
+step("loot stack quantities survive item links with and without color wrappers")
+;(function()
+    clear()
+    local blocked = #BLOCKED
+    local enabled, loot, icons, quality = BT.db.enabled, BT.db.nLoot, BT.db.nIcons, BT.db.lootQuality
+    local patterns = BT.lootPatterns
+    local single, multiple = LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE
+    SetGameText("LOOT_ITEM_SELF", "You receive loot: %s.")
+    SetGameText("LOOT_ITEM_SELF_MULTIPLE", "You receive loot: %sx%d.")
+    BT.db.enabled, BT.db.nLoot, BT.db.nIcons, BT.db.lootQuality = true, true, false, 0
+    BT.lootPatterns = nil
+    local link = "|Hitem:2589::::::::|h[Linen Cloth]|h"
+    for _, value in ipairs({ link, "|cffffffff" .. link .. "|r", "|cnIQ1:" .. link .. "|r" }) do
+        fire("CHAT_MSG_LOOT", "You receive loot: " .. value .. "x5.")
+        assertEq(last(BT:Area("Notify")), "+5 " .. value, "stack size survives optional link color")
+        fire("CHAT_MSG_LOOT", "You receive loot: " .. value .. ".")
+        assertEq(last(BT:Area("Notify")), "+1 " .. value, "a single item is still one")
+    end
+    assertEq(#BLOCKED, blocked, "loot notifications perform no protected actions")
+    clear()
+    BT.db.enabled, BT.db.nLoot, BT.db.nIcons, BT.db.lootQuality = enabled, loot, icons, quality
+    BT.lootPatterns = patterns
+    SetGameText("LOOT_ITEM_SELF", single)
+    SetGameText("LOOT_ITEM_SELF_MULTIPLE", multiple)
+    assertClean("after the loot stack quantity regression")
+end)()
+
+
+step("pet heal copies and readable-log coverage")
+;(function()
+    clear()
+    local keys = { "fight", "lastFight", "fightNumber", "selfHeals", "pendingSelfHeals", "coveredHeals", "fromLog", "fromLogAt", "healCast", "selfHots", "selfAreas", "vigil", "graveWait", "graveHeal", "graveHit", "seq", "flushing", "hiddenSeen", "credits", "readLines", "actTimes", "dryActs", "dryFrom", "started", "startRequested", "actedInFight", "partHeld", "sealWait", "flying", "hands", "swings", "swungAt", "meleeAt", "rangedCastAt", "wandCastAt", "struck", "spellStruck", "recentBlows", "dots", "thrown", "hawks", "unnamed", "fought", "killWatch" }
+    local saved = {}
+    for _, key in ipairs(keys) do saved[key], BT[key] = BT[key], nil end
+    local hadCombat, hadClass, hadGroup, hadPet = COMBAT, STATE.class, STATE.group, STATE.pet
+    local hadWho, hadMob, hadGear, hadCVars = STATE.who, STATE.unit.mob, STATE.equipped, STATE.cvars
+    local hadDB = BT.db
+    BT.db = {}
+    for key, value in pairs(hadDB) do BT.db[key] = value end
+    BT.db.enabled, BT.db.inHeals, BT.db.inOtherHeals = true, true, true
+    BT.db.outDamage, BT.db.outSwings, BT.db.outHeals = true, true, true
+    BT.db.minDamage, BT.db.minHeal = 0, 0
+    BT.db.nCombat, BT.db.nSummary, BT.db.friendPlates = false, false, false
+    BT.db.friendPlatesSet, BT.db.savedPlateCVars = nil, nil
+    COMBAT, STATE.class, STATE.group, STATE.pet = false, "DRUID", false, false
+    STATE.who, STATE.equipped, STATE.cvars = {}, {}, {}
+    for key, value in pairs(hadCVars) do STATE.cvars[key] = value end
+    STATE.pet = true
+    BT.db.inHeals, BT.db.inOtherHeals, BT.db.healNames, BT.db.healIcons = true, true, true, false
+    local function count() return #BT.areas[BT:HealArea("incoming")].active end
+    local function logged(n)
+        BT:ShowCombat({kind="heal", amount=n, toMe=true, srcGUID=UnitGUID("pet"), spell="Pet Heal"})
+    end
+    local before = count()
+    logged(120)
+    BT:OnUnitCombat("player", "HEAL", "", 120, 2)
+    Advance(0.3)
+    assertEq(count()-before, 1, "pet heal displayed once: log first")
+    before = count()
+    BT:OnUnitCombat("player", "HEAL", "", 121, 2)
+    logged(121)
+    Advance(0.3)
+    assertEq(count()-before, 1, "pet heal displayed once: unit event first")
+    before = count()
+    logged(122)
+    BT:OnUnitCombat("player", "HEAL", "", 122, 2)
+    BT:OnUnitCombat("player", "HEAL", "", 123, 2)
+    Advance(0.3)
+    assertEq(count()-before, 2, "an unrelated heal is not swallowed")
+    before = count()
+    logged(124)
+    BT:OnUnitCombat("player", "HEAL", "", Secret(124), 2)
+    Advance(0.3)
+    assertEq(count()-before, 1, "hidden pet heal counterpart is consumed safely")
+
+    local function coveredPetHeal(unitFirst, hidden)
+        Advance(8)
+        BT.fromLog, BT.fromLogAt, BT.selfHeals, BT.coveredHeals = nil, nil, nil, nil
+        BT:ShowCombat({kind="heal", amount=200, toMe=true, srcGUID="Player-other", spell="Other Heal"})
+        BT:OnUnitCombat("player", "HEAL", "", 200, 2)
+        Advance(0.05)
+        local amount = hidden and Secret(120) or 120
+        if unitFirst then BT:OnUnitCombat("player", "HEAL", "", amount, 2) end
+        logged(120)
+        if not unitFirst then BT:OnUnitCombat("player", "HEAL", "", amount, 2) end
+        Advance(0.05)
+        BT:OnUnitCombat("player", "HEAL", "", 111, 2)
+        Advance(0.05)
+        local old = count()
+        BT:OnUnitCombat("player", "HEAL", "", 120, 2)
+        Advance(0.3)
+        assertEq(count()-old, 1, "an unrelated same-sized heal survives expired coverage")
+        assertEq(#(BT.selfHeals or {}), 0, "the covered pet heal leaves no outstanding log copy")
+    end
+    coveredPetHeal(false, false)
+    coveredPetHeal(true, false)
+    coveredPetHeal(false, true)
+    coveredPetHeal(true, true)
+
+    Advance(8)
+    BT.fromLog, BT.fromLogAt, BT.selfHeals, BT.coveredHeals = nil, nil, nil, nil
+    BT:NoteCoveredHeal(120)
+    Advance(0.7)
+    before = count()
+    logged(120)
+    BT:OnUnitCombat("player", "HEAL", "", 120, 2)
+    Advance(0.3)
+    assertEq(count()-before, 1, "an expired covered event cannot consume a new heal")
+
+    if COMBAT then COMBAT = false fire("PLAYER_REGEN_ENABLED") end
+    clear()
+    assertClean("after pet-heal-deduplication")
+    for _, key in ipairs(keys) do BT[key] = saved[key] end
+    COMBAT, STATE.class, STATE.group, STATE.pet = hadCombat, hadClass, hadGroup, hadPet
+    STATE.who, STATE.unit.mob, STATE.equipped, STATE.cvars = hadWho, hadMob, hadGear, hadCVars
+    BT.db = hadDB
+end)()
+
+
+step("deferred hits and readable heals retain their original fight")
+;(function()
+    clear()
+    local keys = { "fight", "lastFight", "fightNumber", "selfHeals", "pendingSelfHeals", "coveredHeals", "healEventNumber", "fromLog", "fromLogAt", "healCast", "selfHots", "selfAreas", "vigil", "graveWait", "graveHeal", "graveHit", "seq", "flushing", "hiddenSeen", "credits", "readLines", "actTimes", "dryActs", "dryFrom", "started", "startRequested", "actedInFight", "partHeld", "sealWait", "flying", "hands", "swings", "swungAt", "meleeAt", "rangedCastAt", "wandCastAt", "struck", "spellStruck", "recentBlows", "dots", "thrown", "hawks", "unnamed", "fought", "killWatch" }
+    local saved = {}
+    for _, key in ipairs(keys) do saved[key], BT[key] = BT[key], nil end
+    local hadCombat, hadClass, hadGroup, hadPet = COMBAT, STATE.class, STATE.group, STATE.pet
+    local hadWho, hadMob, hadGear, hadCVars = STATE.who, STATE.unit.mob, STATE.equipped, STATE.cvars
+    local hadDB = BT.db
+    BT.db = {}
+    for key, value in pairs(hadDB) do BT.db[key] = value end
+    BT.db.enabled, BT.db.inHeals, BT.db.inOtherHeals = true, true, true
+    BT.db.outDamage, BT.db.outSwings, BT.db.outHeals = true, true, true
+    BT.db.minDamage, BT.db.minHeal = 0, 0
+    BT.db.nCombat, BT.db.nSummary, BT.db.friendPlates = false, false, false
+    BT.db.friendPlatesSet, BT.db.savedPlateCVars = nil, nil
+    COMBAT, STATE.class, STATE.group, STATE.pet = false, "DRUID", false, false
+    STATE.who, STATE.equipped, STATE.cvars = {}, {}, {}
+    for key, value in pairs(hadCVars) do STATE.cvars[key] = value end
+    local function start()
+        COMBAT = true
+        fire("PLAYER_REGEN_DISABLED")
+        return BT.fight
+    end
+    local function stop()
+        COMBAT = false
+        fire("PLAYER_REGEN_ENABLED")
+    end
+    local function heal(n)
+        BT.healCast = { id=5185, name="Healing Touch", at=GetTime() }
+        BT:OnUnitCombat("player", "HEAL", "", n, 8)
+    end
+    local first = start()
+    Advance(2)
+    heal(120)
+    stop()
+    Advance(0.3)
+    assertEq(first.heal, 120, "a delayed final heal belongs to the fight that ended")
+    assertEq(BT.lastFight, first, "a fight with only a delayed heal is retained")
+    assertEq(first.secs, 2, "waiting does not extend combat duration")
+    assertEq(first.spells["heal:Healing Touch"].total, 120, "spell breakdown includes the final heal")
+
+    local older = start()
+    heal(121)
+    stop()
+    Advance(0.05)
+    local newer = start()
+    BT:CountFight("damage", 15)
+    stop()
+    Advance(0.3)
+    assertEq(older.heal, 121, "the original fight owns its pending heal")
+    assertEq(newer.heal, 0, "a later fight never receives an earlier heal")
+    assertEq(BT.lastFight, newer, "late completion cannot replace a newer last fight")
+
+    heal(122)
+    local nextFight = start()
+    Advance(0.3)
+    assertEq(nextFight.heal, 0, "an out-of-combat heal never migrates into a new fight")
+    stop()
+
+    STATE.unit.mob = { enemy=true, guid="Creature-0-1-2-3-4-000099", target="player" }
+    STATE.who.target = "mob"
+    local queued = start()
+    BT:OnUnitHit("target", "WOUND", "", 42, 1)
+    assert(BT.seq and #BT.seq > 0, "hit waits for frame resolution")
+    stop()
+    Advance(2)
+    assertEq(queued.damage, 42, "a queued final hit remains in its original fight")
+    assertEq(BT.lastFight, queued, "queued damage reaches the last-fight view")
+
+    local held = start()
+    local h = { hit=true, unit="target", key="Creature-0-1-2-3-4-000099", time=GetTime(),
+        kind="damage", amount=17, n=17, school=1, fight=held }
+    assertEq(BT:HoldFirstPart(h, {name="Heroic Strike", id=78}, {h}, 1, 1, 1), true, "hit waits for second part")
+    stop()
+    Advance(0.4)
+    assertEq(held.damage, 17, "a held final hit remains in its original fight")
+    assertEq(held.spells["damage:Heroic Strike"].total, 17, "held damage reaches the spell breakdown")
+    assertEq(held.pending, 0, "all pending work is released")
+
+    local function fresh()
+        if COMBAT then stop() end
+        Advance(1)
+        BT.selfHeals, BT.pendingSelfHeals, BT.coveredHeals, BT.fromLog, BT.fromLogAt = nil, nil, nil, nil, nil
+        BT.healCast = nil
+    end
+    local function logged(n, name, over)
+        BT:ShowCombat({kind="heal", amount=n, overheal=over, fromMe=true, toMe=true,
+            spell=name or "Healing Touch", spellId=5185})
+    end
+
+    fresh()
+    local confirmed = start()
+    heal(130)
+    stop()
+    Advance(0.05)
+    logged(130)
+    Advance(0.3)
+    assertEq(confirmed.heal, 130, "a late readable confirmation counts in the closed fight")
+    assertEq(BT.lastFight, confirmed, "a readable final heal retains the closed fight")
+    assertEq(confirmed.pending, 0, "a confirmed heal releases its pending work")
+
+    fresh()
+    local previous = start()
+    heal(131)
+    stop()
+    Advance(0.05)
+    local current = start()
+    logged(131)
+    Advance(0.3)
+    assertEq(previous.heal, 131, "readable confirmation keeps the previous fight's ownership")
+    assertEq(current.heal, 0, "the next fight does not receive the readable confirmation")
+    stop()
+
+    fresh()
+    heal(132)
+    Advance(0.05)
+    local afterIdle = start()
+    logged(132)
+    Advance(0.3)
+    assertEq(afterIdle.heal, 0, "a readable confirmation of an idle heal stays outside combat")
+    stop()
+
+    fresh()
+    local equalFirst = start()
+    heal(140)
+    stop()
+    Advance(0.05)
+    local equalSecond = start()
+    heal(140)
+    logged(140, "First Heal")
+    logged(140, "Second Heal")
+    Advance(0.3)
+    assertEq(equalFirst.heal, 140, "same-sized pending heals match one confirmation each")
+    assertEq(equalSecond.heal, 140, "the second same-sized heal retains its own fight")
+    assertEq(equalFirst.spells["heal:First Heal"].total, 140, "first same-sized confirmation keeps its name")
+    assertEq(equalSecond.spells["heal:Second Heal"].total, 140, "second same-sized confirmation keeps its name")
+    assertEq(#BT.pendingSelfHeals, 0, "confirmed pending heals are removed")
+    stop()
+
+    fresh()
+    local logFirst = start()
+    logged(145)
+    heal(145)
+    stop()
+    Advance(0.05)
+    local unitFirst = start()
+    heal(145)
+    logged(145)
+    Advance(0.3)
+    assertEq(logFirst.heal, 145, "a log-first heal cannot claim a later identical confirmation")
+    assertEq(unitFirst.heal, 145, "the later identical heal gets its own readable confirmation")
+    stop()
+
+    fresh()
+    local reverseFirst = start()
+    heal(150)
+    stop()
+    Advance(0.05)
+    local reverseSecond = start()
+    heal(160)
+    logged(160)
+    logged(150)
+    Advance(0.3)
+    assertEq(reverseFirst.heal, 150, "different amounts match their own pending events")
+    assertEq(reverseSecond.heal, 160, "reversed confirmations preserve ownership")
+    stop()
+
+    fresh()
+    local overhealed = start()
+    heal(160)
+    stop()
+    logged(120, "Healing Touch", 40)
+    Advance(0.3)
+    assertEq(overhealed.heal, 120, "the readable effective amount matches a full UNIT_COMBAT amount")
+
+    fresh()
+    local hidden = start()
+    heal(Secret(170))
+    stop()
+    logged(170)
+    Advance(0.3)
+    assertEq(hidden.heal, 170, "a readable confirmation can supply a hidden pending amount")
+
+    local function coverage(n)
+        BT:ShowCombat({kind="heal", amount=n, toMe=true, srcGUID="Player-other", spell="Other Heal"})
+        BT:OnUnitCombat("player", "HEAL", "", n, 8)
+    end
+    local function coveredBoundary(nextFight, idle, secret)
+        fresh()
+        local first = not idle and start() or nil
+        coverage(200)
+        heal(secret and Secret(180) or 180)
+        if first then stop() end
+        Advance(0.05)
+        local second = nextFight and start() or nil
+        logged(180)
+        Advance(0.7)
+        if first then
+            assertEq(first.heal, 180, "a covered unit event retains its originating fight")
+            assertEq(BT.lastFight, first, "covered confirmation is counted before finalizing")
+            assertEq(first.pending, 0, "covered confirmation releases its retained fight")
+        end
+        if second then
+            assertEq(second.heal, 0, "covered confirmation never migrates into the next fight")
+            stop()
+        end
+    end
+    coveredBoundary(false, false, false)
+    coveredBoundary(true, false, false)
+    coveredBoundary(true, true, false)
+    coveredBoundary(true, false, true)
+
+    fresh()
+    local expired = start()
+    BT:CountFight("damage", 15)
+    coverage(200)
+    BT:OnUnitCombat("player", "HEAL", "", 181, 8)
+    stop()
+    assertEq(expired.pending, 1, "an unmatched covered event retains the closing fight")
+    Advance(0.7)
+    assertEq(expired.pending, 0, "an unmatched covered event expires and releases the fight")
+    assertEq(expired.finished, true, "missing readable confirmation cannot hang finalization")
+    assertEq(BT.lastFight, expired, "the existing damage summary is published after expiry")
+    assertEq(expired.heal, 0, "coverage expiry does not invent own healing")
+    assertEq(#BT.coveredHeals, 0, "expired covered events are removed")
+
+    fresh()
+    local coveredFirst = start()
+    coverage(200)
+    heal(180)
+    BT:OnUnitCombat("player", "HEAL", "", 111, 8)
+    stop()
+    local pendingSecond = start()
+    heal(180)
+    logged(180, "Covered Heal")
+    logged(180, "Pending Heal")
+    Advance(0.7)
+    assertEq(coveredFirst.heal, 180, "equal covered and pending events match in arrival order")
+    assertEq(pendingSecond.heal, 180, "same-frame ownership uses event order across combat boundaries")
+    assertEq(coveredFirst.spells["heal:Covered Heal"].total, 180, "the covered event retains its own name")
+    assertEq(pendingSecond.spells["heal:Pending Heal"].total, 180, "the pending event retains its own name")
+    stop()
+
+    fresh()
+    local otherFight = start()
+    coverage(180)
+    stop()
+    local ownFight = start()
+    heal(180)
+    logged(180)
+    Advance(0.7)
+    assertEq(otherFight.heal, 0, "another player's known copy leaves no ownership credit")
+    assertEq(ownFight.heal, 180, "a later equal own heal belongs to its actual fight")
+    stop()
+
+    fresh()
+    local petFight = start()
+    coverage(200)
+    STATE.pet = true
+    BT:ShowCombat({kind="heal", amount=180, toMe=true, srcGUID=UnitGUID("pet"), spell="Pet Heal"})
+    BT:OnUnitCombat("player", "HEAL", "", 180, 8)
+    stop()
+    local afterPet = start()
+    heal(180)
+    logged(180)
+    Advance(0.7)
+    assertEq(petFight.heal, 0, "a known pet copy leaves no ownership credit")
+    assertEq(afterPet.heal, 180, "a later equal own heal cannot match the pet's old event")
+    stop()
+
+    if COMBAT then COMBAT = false fire("PLAYER_REGEN_ENABLED") end
+    clear()
+    assertClean("after deferred-fight-totals")
+    for _, key in ipairs(keys) do BT[key] = saved[key] end
+    COMBAT, STATE.class, STATE.group, STATE.pet = hadCombat, hadClass, hadGroup, hadPet
+    STATE.who, STATE.unit.mob, STATE.equipped, STATE.cvars = hadWho, hadMob, hadGear, hadCVars
+    BT.db = hadDB
 end)()
 
 assertClean("by the end")
