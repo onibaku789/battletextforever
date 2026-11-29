@@ -836,6 +836,8 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
             BT:CheckLowMana()
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
+        -- Measure a continuous gap within this fight only.
+        BT.dryActs, BT.dryFrom = 0, nil
         BT:RemakeSpellLists()
         BT:ScanShield()      -- last look at your buffs and gear before the fight hides them
         BT:ScanItemShields()
@@ -845,6 +847,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         BT.fight = { start = GetTime(), damage = 0, heal = 0 }
         BT.actedInFight = false
     elseif event == "PLAYER_REGEN_ENABLED" then
+        BT.dryActs, BT.dryFrom = 0, nil
         if BT.db.nCombat then BT:Notify(L["-Combat"], BT.TEXT_COLORS.notify) end
         BT:FightSummary()
         BT:ScanShield()   -- your buffs can be read again: what changed during the fight
