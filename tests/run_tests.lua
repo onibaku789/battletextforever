@@ -10649,5 +10649,32 @@ step("crits above their area")
     clear()
 end)()
 
+step("loot stack quantities survive item links with and without color wrappers")
+;(function()
+    clear()
+    local blocked = #BLOCKED
+    local enabled, loot, icons, quality = BT.db.enabled, BT.db.nLoot, BT.db.nIcons, BT.db.lootQuality
+    local patterns = BT.lootPatterns
+    local single, multiple = LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE
+    SetGameText("LOOT_ITEM_SELF", "You receive loot: %s.")
+    SetGameText("LOOT_ITEM_SELF_MULTIPLE", "You receive loot: %sx%d.")
+    BT.db.enabled, BT.db.nLoot, BT.db.nIcons, BT.db.lootQuality = true, true, false, 0
+    BT.lootPatterns = nil
+    local link = "|Hitem:2589::::::::|h[Linen Cloth]|h"
+    for _, value in ipairs({ link, "|cffffffff" .. link .. "|r", "|cnIQ1:" .. link .. "|r" }) do
+        fire("CHAT_MSG_LOOT", "You receive loot: " .. value .. "x5.")
+        assertEq(last(BT:Area("Notify")), "+5 " .. value, "stack size survives optional link color")
+        fire("CHAT_MSG_LOOT", "You receive loot: " .. value .. ".")
+        assertEq(last(BT:Area("Notify")), "+1 " .. value, "a single item is still one")
+    end
+    assertEq(#BLOCKED, blocked, "loot notifications perform no protected actions")
+    clear()
+    BT.db.enabled, BT.db.nLoot, BT.db.nIcons, BT.db.lootQuality = enabled, loot, icons, quality
+    BT.lootPatterns = patterns
+    SetGameText("LOOT_ITEM_SELF", single)
+    SetGameText("LOOT_ITEM_SELF_MULTIPLE", multiple)
+    assertClean("after the loot stack quantity regression")
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")
