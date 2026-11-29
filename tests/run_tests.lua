@@ -10060,6 +10060,56 @@ step("the lines stop after they've started (review L1), and heals on the group w
     clear()
 end)()
 
+step("fresh combat log lines and combat boundaries reset the outage watchdog")
+;(function()
+    clear()
+    local blocked = #BLOCKED
+    BT.startHidden, BT.startNeeded, BT.startButton.wanted = nil, nil, nil
+    BT.db.debug = false
+    BT:NoteHiddenLine(GetTime())
+    BT.started = true
+    COMBAT = true
+    fire("PLAYER_REGEN_DISABLED")
+    for i = 1, 12 do
+        fire("COMBAT_LOG_MESSAGE", hit("Claw", 16827, 10), nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+        fire("PLAYER_SWING", 2.6, 0)
+        assertEq(BT.started, true, "fresh readable lines prevent a false outage")
+        Advance(3)
+    end
+    for _, line in ipairs({ "unparsed but fresh", Secret("a hidden line") }) do
+        BT.dryActs, BT.dryFrom = 7, GetTime() - 30
+        fire("COMBAT_LOG_MESSAGE", line, nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+        assertEq(BT.dryActs, 0, "fresh unparsed and hidden lines reset the count too")
+        assertEq(BT.dryFrom, nil, "fresh lines reset elapsed time too")
+    end
+    BT.dryActs, BT.dryFrom = 7, GetTime() - 30
+    local from = BT.dryFrom
+    fire("COMBAT_LOG_MESSAGE", hit("Claw", 16827, 10), nil, nil, nil, Enum.CombatLogMessageOrder.Oldest)
+    assertEq(BT.dryActs, 7, "replayed history does not reset the count")
+    assertEq(BT.dryFrom, from, "replayed history does not reset elapsed time")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT.dryActs, 0, "combat end clears the partial gap")
+    assertEq(BT.dryFrom, nil, "combat end clears elapsed time")
+    Advance(100)
+    BT.dryActs, BT.dryFrom = 7, GetTime() - 30
+    COMBAT = true
+    fire("PLAYER_REGEN_DISABLED")
+    assertEq(BT.dryActs, 0, "combat start clears a stale count")
+    assertEq(BT.dryFrom, nil, "combat start clears stale elapsed time")
+    for i = 1, 8 do fire("PLAYER_SWING", 2.6, 0) Advance(3) end
+    assertEq(BT.started, nil, "a real outage is still detected")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT.startButton:IsShown(), true, "a real outage offers restart")
+    fire("COMBAT_LOG_MESSAGE", Secret("a hidden line"), nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+    assertEq(BT.started, true, "fresh hidden traffic recovers")
+    assertEq(BT.startButton:IsShown(), false, "recovery hides the Start button")
+    assertEq(#BLOCKED, blocked, "the watchdog does not perform protected actions in combat")
+    assertClean("after the watchdog regression")
+    clear()
+end)()
+
 step("a hit for nothing never shows as \"Heroic Strike 0\" (Tyler, in game)")
 ;(function()
     STATE.group = false

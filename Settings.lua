@@ -836,7 +836,6 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
             BT:CheckLowMana()
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
-        -- Measure a continuous gap within this fight only.
         BT.dryActs, BT.dryFrom = 0, nil
         BT:RemakeSpellLists()
         BT:ScanShield()      -- last look at your buffs and gear before the fight hides them
