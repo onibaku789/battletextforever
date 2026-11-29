@@ -11098,5 +11098,96 @@ step("loot stack quantities survive item links with and without color wrappers")
     assertClean("after the loot stack quantity regression")
 end)()
 
+
+step("pet heal copies and readable-log coverage")
+;(function()
+    clear()
+    local keys = { "fight", "lastFight", "fightNumber", "selfHeals", "pendingSelfHeals", "coveredHeals", "fromLog", "fromLogAt", "healCast", "selfHots", "selfAreas", "vigil", "graveWait", "graveHeal", "graveHit", "seq", "flushing", "hiddenSeen", "credits", "readLines", "actTimes", "dryActs", "dryFrom", "started", "startRequested", "actedInFight", "partHeld", "sealWait", "flying", "hands", "swings", "swungAt", "meleeAt", "rangedCastAt", "wandCastAt", "struck", "spellStruck", "recentBlows", "dots", "thrown", "hawks", "unnamed", "fought", "killWatch" }
+    local saved = {}
+    for _, key in ipairs(keys) do saved[key], BT[key] = BT[key], nil end
+    local hadCombat, hadClass, hadGroup, hadPet = COMBAT, STATE.class, STATE.group, STATE.pet
+    local hadWho, hadMob, hadGear, hadCVars = STATE.who, STATE.unit.mob, STATE.equipped, STATE.cvars
+    local hadDB = BT.db
+    BT.db = {}
+    for key, value in pairs(hadDB) do BT.db[key] = value end
+    BT.db.enabled, BT.db.inHeals, BT.db.inOtherHeals = true, true, true
+    BT.db.outDamage, BT.db.outSwings, BT.db.outHeals = true, true, true
+    BT.db.minDamage, BT.db.minHeal = 0, 0
+    BT.db.nCombat, BT.db.nSummary, BT.db.friendPlates = false, false, false
+    BT.db.friendPlatesSet, BT.db.savedPlateCVars = nil, nil
+    COMBAT, STATE.class, STATE.group, STATE.pet = false, "DRUID", false, false
+    STATE.who, STATE.equipped, STATE.cvars = {}, {}, {}
+    for key, value in pairs(hadCVars) do STATE.cvars[key] = value end
+    STATE.pet = true
+    BT.db.inHeals, BT.db.inOtherHeals, BT.db.healNames, BT.db.healIcons = true, true, true, false
+    local function count() return #BT.areas[BT:HealArea("incoming")].active end
+    local function logged(n)
+        BT:ShowCombat({kind="heal", amount=n, toMe=true, srcGUID=UnitGUID("pet"), spell="Pet Heal"})
+    end
+    local before = count()
+    logged(120)
+    BT:OnUnitCombat("player", "HEAL", "", 120, 2)
+    Advance(0.3)
+    assertEq(count()-before, 1, "pet heal displayed once: log first")
+    before = count()
+    BT:OnUnitCombat("player", "HEAL", "", 121, 2)
+    logged(121)
+    Advance(0.3)
+    assertEq(count()-before, 1, "pet heal displayed once: unit event first")
+    before = count()
+    logged(122)
+    BT:OnUnitCombat("player", "HEAL", "", 122, 2)
+    BT:OnUnitCombat("player", "HEAL", "", 123, 2)
+    Advance(0.3)
+    assertEq(count()-before, 2, "an unrelated heal is not swallowed")
+    before = count()
+    logged(124)
+    BT:OnUnitCombat("player", "HEAL", "", Secret(124), 2)
+    Advance(0.3)
+    assertEq(count()-before, 1, "hidden pet heal counterpart is consumed safely")
+
+    local function coveredPetHeal(unitFirst, hidden)
+        Advance(8)
+        BT.fromLog, BT.fromLogAt, BT.selfHeals, BT.coveredHeals = nil, nil, nil, nil
+        BT:ShowCombat({kind="heal", amount=200, toMe=true, srcGUID="Player-other", spell="Other Heal"})
+        BT:OnUnitCombat("player", "HEAL", "", 200, 2)
+        Advance(0.05)
+        local amount = hidden and Secret(120) or 120
+        if unitFirst then BT:OnUnitCombat("player", "HEAL", "", amount, 2) end
+        logged(120)
+        if not unitFirst then BT:OnUnitCombat("player", "HEAL", "", amount, 2) end
+        Advance(0.05)
+        BT:OnUnitCombat("player", "HEAL", "", 111, 2)
+        Advance(0.05)
+        local old = count()
+        BT:OnUnitCombat("player", "HEAL", "", 120, 2)
+        Advance(0.3)
+        assertEq(count()-old, 1, "an unrelated same-sized heal survives expired coverage")
+        assertEq(#(BT.selfHeals or {}), 0, "the covered pet heal leaves no outstanding log copy")
+    end
+    coveredPetHeal(false, false)
+    coveredPetHeal(true, false)
+    coveredPetHeal(false, true)
+    coveredPetHeal(true, true)
+
+    Advance(8)
+    BT.fromLog, BT.fromLogAt, BT.selfHeals, BT.coveredHeals = nil, nil, nil, nil
+    BT:NoteCoveredHeal(120)
+    Advance(0.7)
+    before = count()
+    logged(120)
+    BT:OnUnitCombat("player", "HEAL", "", 120, 2)
+    Advance(0.3)
+    assertEq(count()-before, 1, "an expired covered event cannot consume a new heal")
+
+    if COMBAT then COMBAT = false fire("PLAYER_REGEN_ENABLED") end
+    clear()
+    assertClean("after pet-heal-deduplication")
+    for _, key in ipairs(keys) do BT[key] = saved[key] end
+    COMBAT, STATE.class, STATE.group, STATE.pet = hadCombat, hadClass, hadGroup, hadPet
+    STATE.who, STATE.unit.mob, STATE.equipped, STATE.cvars = hadWho, hadMob, hadGear, hadCVars
+    BT.db = hadDB
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")
