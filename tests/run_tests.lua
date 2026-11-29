@@ -642,6 +642,29 @@ log(hit("Claw", 16827, 100, "Physical", "(Critical)"))
 assertEq(STATE.sounds[#STATE.sounds], 3175, "a crit then plays the ping instead")
 STATE.missingSounds = nil
 BT.db.critSound = BT.DEFAULTS.critSound
+-- Every sound plays at "Sound volume", not the game's own volume for it (GitHub #51: Whoosh is 1% in
+-- the game's own sound table on Forever, so it played but nobody heard it)
+assertEq(BT.db.soundVolume, 100, "full volume to start with")
+assertEq(STATE.soundVolumes[#STATE.sounds], 1, "the volume goes to the game with the sound")
+BT:SetAlertSound("crit", "UI_LOSS_OF_CONTROL_START")
+assertEq(STATE.sounds[#STATE.sounds], 34468, "Whoosh plays")
+assertEq(STATE.soundVolumes[#STATE.sounds], 1, "at full volume")
+BT.db.soundVolume = 40
+BT.db.debug = true
+BT.recorded = {}
+Advance(1)
+log(hit("Claw", 16827, 100, "Physical", "(Critical)"))
+assertEq(STATE.soundVolumes[#STATE.sounds], 0.4, "at the volume picked")
+do
+local soundLine = false
+for _, l in ipairs(BT.recorded) do
+    if l:find("SOUND UI_LOSS_OF_CONTROL_START (34468) at 40%: the game plays it at 0.50", 1, true) then soundLine = true end
+end
+assert(soundLine, "/btf debug writes down how loud the game says it played")
+end
+BT.db.debug, BT.recorded = false, {}
+BT.db.soundVolume = BT.DEFAULTS.soundVolume
+BT.db.critSound = BT.DEFAULTS.critSound
 -- Turned off (/btf off): no sounds, and the fight around you isn't worked out at all
 do
 Advance(1)
@@ -830,6 +853,46 @@ BT.db.enabled = true
 edges:Hide()
 STATE.mana = 1000
 fire("UNIT_POWER_UPDATE", "player", "MANA")
+-- "Stealthed": a steady sign above the notifications while in stealth (GitHub #51)
+step("stealthed sign")
+do
+assertEq(BT.db.nStealth, false, "off to start with")
+STATE.stealthed = true
+fire("UPDATE_STEALTH")
+assert(not BT.stealthSign or not BT.stealthSign:IsShown(), "nothing while it's off")
+BT.db.nStealth = true
+BT:ApplyAreas()   -- (what the switch does, through ApplySettings)
+local hush = BT.stealthSign
+assert(hush and hush:IsShown(), "shown in stealth once it's on")
+assertEq(hush.text:GetText(), "Stealthed", "says so")
+assertEq(hush.__alpha == nil or hush.__alpha == 1, true, "fully seen")
+assertEq(says(), "", "a sign, not a line that scrolls by")
+STATE.stealthed = false
+fire("UPDATE_STEALTH")
+assert(not hush:IsShown(), "gone as you come out")
+STATE.stealthed = true
+fire("UPDATE_STEALTH")
+assert(hush:IsShown(), "back as you go in again")
+-- Above the "Low mana" sign while that one shows (a prowling druid whose mana the game hides)
+local function upBy(f) return f.__point == "BOTTOM" and f.__pos[2] or nil end
+assertEq(upBy(hush), 6, "just above the notifications")
+STATE.mana, STATE.manaHidden = 100, true
+fire("UNIT_POWER_UPDATE", "player", "MANA")
+assert(BT.manaSign:IsShown(), "low mana sign too")
+assertEq(upBy(hush), 6 + BT.manaSign.fontSize + 4, "stealth sits above it")
+STATE.mana, STATE.manaHidden = 1000, nil
+fire("UNIT_POWER_UPDATE", "player", "MANA")
+assert(not BT.manaSign:IsShown(), "mana back")
+assertEq(upBy(hush), 6, "stealth moves back down")
+BT.db.enabled = false
+BT:ApplyAreas()
+assert(not hush:IsShown(), "nothing while BattleText is turned off")
+BT.db.enabled = true
+STATE.stealthed = false
+fire("UPDATE_STEALTH")
+BT.db.nStealth = false
+BT:ApplyAreas()
+end
 -- Picking a sound plays it
 heard = #STATE.sounds
 BT:SetAlertSound("lowMana", "RAID_WARNING")
@@ -5001,7 +5064,7 @@ for _, f in ipairs(ALL_FRAMES) do
         end
     end
 end
-assertEq(switches, 64, "the switches are there")
+assertEq(switches, 65, "the switches are there")
 -- A switch's label is part of it: its click area stretches over the text
 for _, f in ipairs(ALL_FRAMES) do
     if f.isSwitch and f.key and inWindow(f) then
@@ -5124,13 +5187,13 @@ for _, f in ipairs(ALL_FRAMES) do
                 scrollTime = "time on screen", height = "area height", minDamage = "hide hits below", minHeal = "hide heals below",
                 outSize = "size", inSize = "size", healSize = "size", nSize = "size",
                 outAlpha = "opacity", inAlpha = "opacity", healAlpha = "opacity", nAlpha = "opacity",
-                tickMerge = "ticks and area hits", minCrit = "smallest crit", lowManaAt = "low mana at", plateX = "left and right", plateY = "up and down" })[moved[1]], 1, true),
+                tickMerge = "ticks and area hits", minCrit = "smallest crit", lowManaAt = "low mana at", plateX = "left and right", plateY = "up and down", soundVolume = "sound volume" })[moved[1]], 1, true),
                 "slider label matches its setting: " .. tostring(f.label) .. " -> " .. moved[1])
             f.__scripts.OnValueChanged(f, snapshot[moved[1]])
         end
     end
 end
-assertEq(sliders, 19, "nineteen sliders: eleven, and each area's size and opacity")
+assertEq(sliders, 20, "twenty sliders: twelve, and each area's size and opacity")
 for k, v in pairs(before) do
     if type(v) ~= "table" then assertEq(BT.db[k], v, "setting unchanged after the sliders: " .. k) end
 end

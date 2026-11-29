@@ -13,12 +13,12 @@ Your hits scroll on one side, the damage you take on the other, heals under your
 - **Your hits**, tinted by school, with the spell's name and icon. Crits are bigger, and rapid hits of one spell add up ("Swipe 135 (x3)").
 - **Damage you take** and the attacks you dodge, parry, block or resist, in their own area. Magic hits show their school ("-120 Shadow" in purple), so you know when to pop a Shadow Ward or a resistance potion.
 - **Heals** you get and heals you do, under your character.
-- **Notifications**: combat, experience, reputation, honor, loot, money, skill ups, seals and (if you want) buffs.
+- **Notifications**: combat, experience, reputation, honor, loot, money, skill ups, seals, (if you want) buffs, and a "Stealthed" sign while you're in stealth or prowling.
 - **Ability alerts**: Overpower, Revenge, Riposte, Execute, Hammer of Wrath and procs like Clearcasting or Hot Streak.
 - **Combo points, cooldowns ready, interrupts and dispels**.
 - **Fight summary**: damage, DPS and healing when a fight ends. `/btf last` shows it spell by spell.
 - **Low health and low mana warnings**, with a sound.
-- **Crit and killing blow sounds** if you want them.
+- **Crit and killing blow sounds** if you want them, with a volume slider.
 - **Make it yours**: four text areas you can drag anywhere, each with its own movement (Scroll, Pop, Fountain or Horizontal). 23 fonts (plus LibSharedMedia), sizes, colors, outlines, short numbers (12.3k), your own line order (`{icon} {damage} {name}`), and hide, recolor or change the icon of any spell.
 - **Numbers over enemy nameplates** if you want: your hits can pop up over the mob you hit instead of scrolling at the side, with sliders to line them up with custom nameplates.
 - **Masque support**: if you use Masque, the spell icons take your Masque skin.

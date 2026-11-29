@@ -230,7 +230,7 @@ end
 BT.RANGES = {
     fontSize = { 10, 40 }, critScale = { 100, 250 }, scrollTime = { 1, 6 }, height = { 100, 500 },
     tickMerge = { 0, 3 }, minDamage = { 0, 500 }, minHeal = { 0, 500 }, minCrit = { 0, 1000 },
-    lowManaAt = { 10, 60 }, lootQuality = { 0, 4 }, plateX = { -150, 150 }, plateY = { -60, 150 },
+    lowManaAt = { 10, 60 }, soundVolume = { 10, 100 }, lootQuality = { 0, 4 }, plateX = { -150, 150 }, plateY = { -60, 150 },
 }
 for _, area in pairs(BT.AREAS) do
     BT.RANGES[area.prefix .. "Size"] = { 50, 200 }
@@ -711,6 +711,7 @@ pcall(events.RegisterUnitEvent, events, "UNIT_POWER_FREQUENT", "player")   -- (L
 pcall(events.RegisterEvent, events, "SPELL_UPDATE_COOLDOWN")        -- Cooldowns ready
 pcall(events.RegisterEvent, events, "UNIT_SPELLCAST_INTERRUPTED")   -- every unit: casts you stop
 pcall(events.RegisterEvent, events, "NAME_PLATE_UNIT_REMOVED")      -- (lines over a nameplate go with it)
+pcall(events.RegisterEvent, events, "UPDATE_STEALTH")               -- (the "Stealthed" sign)
 
 -- Events only worth handling while BattleText is turned on
 local WHILE_ON = { UNIT_COMBAT = true, UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_CHANNEL_START = true,
@@ -838,6 +839,8 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         BT:ApplyBlizzardText()
         BT:ApplyFriendPlates()   -- (logged in during a fight: nameplate settings wait for it to end)
         BT:ScanItemShields()   -- (gear changed in the fight is read now)
+    elseif event == "UPDATE_STEALTH" then
+        BT:UpdateStealthSign()
     elseif event == "CVAR_UPDATE" then
         BT:OnCVarChanged(a1, a2)
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -854,6 +857,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         BT:CheckLowHealth()
         BT:CheckLowMana()
         BT.manaSeen = ManaNow()
+        BT:UpdateStealthSign()
     elseif event == "PLAYER_XP_UPDATE" then
         BT:OnXP()
     elseif event == "CHAT_MSG_LOOT" then

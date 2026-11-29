@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.51.0
+
+- **Every sound is loud enough now, with a Sound volume slider.** The game plays some of its own sounds very quietly: Whoosh at 1% (so it seemed to play nothing at all), Power up at 2.5%, Impact at 25% and Crafting crit, the default crit sound, at 40%. BattleText now plays every sound at the same volume, set with the new **Sound volume** slider on the General tab (100% to start with). Your game's Master volume still applies on top. (GitHub #51, thanks to nedempst.)
+- **"Stealthed" sign.** New on the Notifications tab: turn on **Stealthed** and a steady "Stealthed" shows just above the notifications while you're in Stealth, Prowl or Shadowmeld, and goes as soon as you come out. It's off by default. (GitHub #51, thanks to nedempst.)
+
 ## 1.50.0
 
 - **Crits can have a color of their own.** New on the Colors tab: turn on **Crits in their own color** and pick the color beside it. Your melee, ability and spell crits then all show in that color instead of white, gold or their school's color, so they stand out even more. It's off by default, so nothing changes until you turn it on. Your pet's crits and your heals keep their usual colors, and so do crits below "Smallest crit" (Text tab). (GitHub #56, thanks to laynetz-prog.)

@@ -16,6 +16,48 @@ function BT:Notify(text, color, opts)
     self:Emit(self:Area("Notify"), text, color or self.TEXT_COLORS.notify, opts)
 end
 
+-- Stealthed: a steady "Stealthed" just above the notifications while you're in stealth (a rogue's
+-- Stealth, a druid's Prowl, Shadowmeld), until you come out (a player's ask, GitHub #51). The game
+-- says it with IsStealthed and UPDATE_STEALTH, neither hidden from addons on Forever. It sits above
+-- the "Low mana" sign when that one shows.
+function BT:UpdateStealthSign()
+    local sign = self.stealthSign
+    local area = self.areas and self.areas[self:Area("Notify")]
+    local on = false
+    if IsStealthed then
+        local ok, v = pcall(IsStealthed)
+        on = ok and not IsSecret(v) and v == true
+    end
+    local show = on and area and self.db.nStealth and self.db.enabled
+    if self.db.debug and on ~= self.stealthOn then
+        self:Record(("STEALTH %s"):format(on and "on" or "off"))
+    end
+    self.stealthOn = on
+    if not show then
+        if sign then sign:Hide() end
+        return
+    end
+    local styled
+    sign, styled = self:StyleSign(sign, area, L["Stealthed"], self.TEXT_COLORS.notify)
+    self.stealthSign = sign
+    if not styled then return end
+    sign:Show()
+    self:PlaceStealthSign()
+end
+
+-- Just above the notifications, or above the "Low mana" sign while that one shows
+function BT:PlaceStealthSign()
+    local sign = self.stealthSign
+    if not sign or not sign.area then return end
+    local below = self.manaSign
+    local up = 6
+    if below and below:IsShown() and below.area == sign.area then up = up + (below.fontSize or 0) + 4 end
+    if sign.up == up then return end
+    sign.up = up
+    sign:ClearAllPoints()
+    sign:SetPoint("BOTTOM", sign.area, "TOP", 0, up)
+end
+
 function BT:OnXP()
     local xp, max = Num(UnitXP("player")), Num(UnitXPMax("player"))
     if not xp or not max then return end

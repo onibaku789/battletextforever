@@ -148,11 +148,13 @@ local DEFAULTS = {
     nDispels = true,          -- "Dispelled Corruption" when you take something off (Cleanse, Purge...)
     nCooldowns = true,        -- "Kick ready" when a spell of yours comes off its cooldown
     nInterrupts = true,       -- "Interrupted Frostbolt" when you stop an enemy's cast
+    nStealth = false,         -- a steady "Stealthed" above the notifications while you're in stealth or prowling
     spellRules = {},          -- spells you hide, recolor or give an icon (Spells tab): { { name =, hide =, color = { r, g, b }, icon =, iconFrom = } }
     soundCrit = false,        -- a sound when you crit
     soundKill = false,        -- a sound on a killing blow
     critSound = "UI_PROFESSION_CRAFTING_RESULT_CRIT",   -- which ones (keys of BT.SOUNDS)
     killSound = "UI_RAID_BOSS_DEFEATED",
+    soundVolume = 100,        -- percent: every BattleText sound plays at this (the game's own volume for it is ignored)
     warnHealth = false,       -- "Low health!" and a sound as you drop to 35% health
     warnMana = false,         -- "Low mana!" and a sound as your mana drops to lowManaAt
     lowManaAt = 35,           -- percent

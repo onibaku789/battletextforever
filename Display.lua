@@ -259,6 +259,7 @@ function BT:ApplyAreas()
     end
     if self.db.locked and self.selectedArea then self:SelectArea(nil) end
     if self.manaSign then self:CheckLowMana() end   -- (the line, the area or the switch may have changed)
+    self:UpdateStealthSign()   -- (its switch or the area may have changed)
 end
 
 -- Unlocked, a box you click is picked, and the arrow keys move it one pixel at a time (Shift: 10),

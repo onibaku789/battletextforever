@@ -690,19 +690,26 @@ function Methods:GetTextWidth() return #tostring(self.__text or "") * 7 end
 -- Sounds the addon played, by sound kit number
 -- (STATE.missingSounds[kit]: a sound this client doesn't have, which doesn't play)
 SOUNDKIT = { MAP_PING = 3175, IG_QUEST_LIST_COMPLETE = 878, RAID_WARNING = 8959, READY_CHECK = 8960,
-    UI_PROFESSION_CRAFTING_RESULT_CRIT = 208810, UI_RAID_BOSS_DEFEATED = 50111, UI_EPICLOOT_TOAST = 31578 }
+    UI_PROFESSION_CRAFTING_RESULT_CRIT = 208810, UI_RAID_BOSS_DEFEATED = 50111, UI_EPICLOOT_TOAST = 31578,
+    UI_LOSS_OF_CONTROL_START = 34468 }
 -- Sound files played (another addon's, shared through LibSharedMedia)
 function PlaySoundFile(file, channel)
     STATE.soundFiles = STATE.soundFiles or {}
     STATE.soundFiles[#STATE.soundFiles + 1] = file
     return true
 end
-function PlaySound(kit, channel)
+-- (STATE.soundVolumes: the volumeOverride each one was played with, nil when none)
+function PlaySound(kit, channel, forceNoDuplicates, runFinishCallback, overridePriority, volumeOverride)
     if STATE.missingSounds and STATE.missingSounds[kit] then return false end
     STATE.sounds = STATE.sounds or {}
     STATE.sounds[#STATE.sounds + 1] = kit
-    return true
+    STATE.soundVolumes = STATE.soundVolumes or {}
+    STATE.soundVolumes[#STATE.sounds] = volumeOverride
+    return true, 1000 + #STATE.sounds
 end
+C_Sound = { GetSoundScaledVolume = function(handle) return 0.5 end }
+-- In stealth (Stealth, Prowl, Shadowmeld): STATE.stealthed
+function IsStealthed() return STATE.stealthed == true end
 
 -- The game's English text (the same words the real client uses)
 dofile((ADDON_DIR or ".") .. "/tests/strings_enus.lua")

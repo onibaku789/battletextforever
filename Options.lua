@@ -326,7 +326,7 @@ end
 -- The pages. refs collects the widgets the window keeps a name for.
 ---------------------------------------------------------------------------
 local function BuildGeneral(p, refs)
-    local card = Card(p, L["Basics"], 0, 0, PAGE_W, 140)
+    local card = Card(p, L["Basics"], 0, 0, PAGE_W, 150)
     Setting(card, L["Show BattleText"], 12, -30, "enabled",
         L["Turns all of BattleText's text on or off (also /btf on and /btf off)."])
     Setting(card, L["Move the text areas"], COL2, -30, "locked",
@@ -344,6 +344,10 @@ local function BuildGeneral(p, refs)
         L["If BattleText couldn't start by itself, a line in chat after your first fight says to click Start BattleText."])
     Setting(card, L["Login message"], 12, -108, "loginMessage",
         L["\"BattleText Forever loaded. Type /btf for options.\" in chat when you log in or /reload."])
+    Slider(card, L["Sound volume"], COL2, -108, "soundVolume", { suffix = "%", step = 5,
+        tip = L["How loud every BattleText sound plays (crit, kill, low health, low mana), with your game's Master "
+            .. "volume on top. The game plays some of its sounds very quietly (Whoosh is nearly silent): here they all "
+            .. "play at the same volume."] })
     local own = T.LabeledSwitch(card, L["Settings for this character only"], COL2, -82)
     own:SetScript("OnClick", function(self)
         self:SetOn(not self:IsOn())
@@ -355,7 +359,7 @@ local function BuildGeneral(p, refs)
     AddRefresher(function() own:SetOn(BT:OwnSettings()) end)
     refs.ownSwitch = own
 
-    local know = Card(p, L["Good to know"], 0, -150, PAGE_W, 124)
+    local know = Card(p, L["Good to know"], 0, -160, PAGE_W, 124)
     local text = Text(know, L["Your hits are read from the unit you hit: your target, and the mobs attacking you or your "
         .. "pet. Turn on enemy nameplates for the ones you aren't targeting.\n\n"
         .. "The game doesn't say whose hit it was: alone, your pet's hits show as yours.\n\n"
@@ -369,7 +373,7 @@ local function BuildGeneral(p, refs)
     -- Longer text (other languages) makes the card taller, and the next one moves down
     local knowH = math.max(124, 34 + TextHeight(text) + 10)
     know:SetHeight(knowH)
-    local share = Card(p, L["Share settings"], 0, -(160 + knowH), PAGE_W, 90)
+    local share = Card(p, L["Share settings"], 0, -(170 + knowH), PAGE_W, 90)
     local export = FlatButton(share, L["Export"], 90)
     export:SetPoint("TOPLEFT", 12, -28)
     export:SetScript("OnClick", function() BT:OpenShareWindow("export") end)
@@ -380,7 +384,7 @@ local function BuildGeneral(p, refs)
         .. "(your text areas stay where they are unless you choose)."]
     local note = CardNote(share, shareText, -58)
     local shareH = math.max(90, 58 + TextHeight(note) + 8)
-    if 160 + knowH + shareH > T.WINDOW.BODY_H then
+    if 170 + knowH + shareH > T.WINDOW.BODY_H then
         -- No room left on the page: the note goes on the buttons' tooltips instead
         note:Hide()
         shareH = 64
@@ -651,6 +655,9 @@ local function BuildNotifications(p, refs)
     Setting(extras, L["Interrupts"], COL2, -212, "nInterrupts",
         L["\"Interrupted Frostbolt\" when you or your pet stop an enemy's cast. If the game hides who stopped it, "
         .. "BattleText goes by your interrupt (Kick, Pummel, Counterspell...) landing just as your target's cast stopped."])
+    Setting(extras, L["Stealthed"], COL2, -264, "nStealth",
+        L["A steady \"Stealthed\" above the notifications while you're in stealth or prowling (Stealth, Prowl, "
+        .. "Shadowmeld), so you always know. It goes as you come out."])
     Setting(extras, L["Icons"], 12, -264, "nIcons",
         L["Shows the icon beside loot, skill ups, seals, buffs, ability alerts, cooldowns, interrupts and dispels."],
         Either("nLoot", "nSkill", "nSeals", "nBuffs", "nAlerts", "nDispels", "nCooldowns", "nInterrupts"))

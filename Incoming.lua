@@ -337,8 +337,22 @@ local function PlayKit(key)
     end
     local kit = key and SOUNDKIT and SOUNDKIT[key]
     if not PlaySound or type(kit) ~= "number" or kit == 0 then return false end
-    local ok, played = pcall(PlaySound, kit, "Master", true)
-    return ok and played ~= false and not IsSecret(played)
+    -- The game sets each sound's own volume, and some are nearly silent: Whoosh (the loss of control
+    -- sound) is 1%, Power up 2.5%, Impact 25%, Crafting crit 40% (the game's SoundKit table on
+    -- Forever 1.60.1). PlaySound's volumeOverride plays them all at "Sound volume" instead.
+    local volume = (Num(BT.db and BT.db.soundVolume) or 100) / 100
+    local ok, played, handle = pcall(PlaySound, kit, "Master", true, false, nil, volume)
+    ok = ok and played ~= false and not IsSecret(played)
+    if ok and BT.db and BT.db.debug then
+        local heard
+        if C_Sound and C_Sound.GetSoundScaledVolume and type(handle) == "number" then
+            local okV, v = pcall(C_Sound.GetSoundScaledVolume, handle)
+            heard = okV and Num(v)
+        end
+        BT:Record(("SOUND %s (%d) at %d%%: the game plays it at %s"):format(key, kit, math.floor(volume * 100 + 0.5),
+            heard and ("%.2f"):format(heard) or "?"))
+    end
+    return ok
 end
 
 -- A sound for a crit or a killing blow (never more than one at a time)
@@ -479,43 +493,55 @@ function BT:UpdateManaSign(hidden)
         if ok and a ~= nil then alpha = a else show = false end
     end
     if not show then
-        if sign then sign:Hide() end
+        if sign and sign:IsShown() then
+            sign:Hide()
+            if self.stealthSign then self:PlaceStealthSign() end
+        end
         return
     end
+    local made, styled = not sign, nil
+    sign, styled = self:StyleSign(sign, area, L["Low mana"], self.TEXT_COLORS.lowMana)
+    self.manaSign = sign
+    if not styled then return end
+    if made and self.db.debug then self:Record("LOW MANA mana hidden: the sign goes by the game's own percent") end
+    sign:SetAlpha(alpha)   -- (a hidden number: only the game reads it)
+    sign:Show()
+    if self.stealthSign then self:PlaceStealthSign() end   -- (it sits above this one)
+end
+
+-- A steady sign just above the notifications ("Low mana", "Stealthed"), made the first time: the crit
+-- font and size, in its own color. Returns the sign, and false when no font could be set.
+function BT:StyleSign(sign, area, text, c)
     if not sign then
         sign = CreateFrame("Frame", nil, UIParent)
         sign:SetSize(10, 10)
         sign:SetFrameStrata("HIGH")
         sign.text = sign:CreateFontString(nil, "OVERLAY")
         sign.text:SetPoint("BOTTOM", sign, "BOTTOM", 0, 0)
-        self.manaSign = sign
-        if self.db.debug then self:Record("LOW MANA mana hidden: the sign goes by the game's own percent") end
     end
     if sign.area ~= area then
-        sign.area = area
+        sign.area, sign.up = area, nil
         sign:ClearAllPoints()
         sign:SetPoint("BOTTOM", area, "TOP", 0, 6)
     end
     local size = math.floor(self.db.fontSize * self.db.critScale / 100 + 0.5)
     local flags = self:OutlineFlags(true)
     if flags == "SHADOW" then flags = "" end
-    -- (this runs on every change to your mana: the font and text are set only when they change)
+    -- (the mana sign runs on every change to your mana: the font and text are set only when they change)
     local path = self:FontPath(true)
     if sign.fontPath ~= path or sign.fontSize ~= size or sign.fontFlags ~= flags then
         local fontSet = sign.text:SetFont(path, size, flags)
         if not fontSet and STANDARD_TEXT_FONT then fontSet = sign.text:SetFont(STANDARD_TEXT_FONT, size, flags) end
-        if not fontSet then return end   -- (no font at all: SetText would be an error)
+        if not fontSet then return sign, false end   -- (no font at all: SetText would be an error)
         sign.fontPath, sign.fontSize, sign.fontFlags = path, size, flags
         -- (the text only after its font: a new font string has none, and SetText on it is an error)
-        sign.text:SetText(L["Low mana"])
+        sign.text:SetText(text)
     end
-    local c = self.TEXT_COLORS.lowMana
     if sign.color ~= c then
         sign.color = c
         sign.text:SetTextColor(c[1], c[2], c[3])
     end
-    sign:SetAlpha(alpha)   -- (a hidden number: only the game reads it)
-    sign:Show()
+    return sign, true
 end
 
 -- The red edges coming and going are what says your health is low, when it's hidden
