@@ -359,6 +359,8 @@ end
 function Parser:ParseWords(line)
     line = Trim(NoLinks(Plain(line)))
     line = line:gsub("^[%d:%./%-%s]+>%s*", "")   -- a timestamp, if the Combat Log shows them
+    local enclosed = {}
+    for name in line:gmatch("%[([^%]]*)%]") do enclosed[name] = true end
     line = line:gsub("[%[%]]", "")                -- braces around names, if it shows those
     if line == "" then return nil end
 
@@ -405,16 +407,22 @@ function Parser:ParseWords(line)
         end
     end
     -- Who it happened to, how much, and of what
-    local dest, amount, unit
-    -- Use the same grouping rules as linked lines. Try complete numeric tails;
-    -- a number inside a creature's name still has a digit later and is skipped.
+    local dest, amount, unit, ambiguous
     for at in after:gmatch("()%d+") do
-        local n, tail = ReadAmount(after:sub(at))
-        if n and not tail:find("%d") then
-            dest, amount, unit = Trim(after:sub(1, at - 1)), n, Trim(tail)
-            break
+        if at == 1 or after:sub(at - 1, at - 1):match("%s") then
+            local n, tail = ReadAmount(after:sub(at))
+            if n and not tail:find("%d") then
+                local name = Trim(after:sub(1, at - 1))
+                if name == self.youDest or name == self.yourDest or enclosed[name] then
+                    dest, amount, unit, ambiguous = name, n, Trim(tail), false
+                    break
+                end
+                if amount then ambiguous = true end
+                dest, amount, unit = name, n, Trim(tail)
+            end
         end
     end
+    if ambiguous then dest, amount, unit = nil, nil, nil end
     if not dest then dest = after end
     dest = Trim(dest)
     if amount and (info.kind == "damage" or info.kind == "heal" or info.kind == "energize") then

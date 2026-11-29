@@ -10649,5 +10649,35 @@ step("crits above their area")
     clear()
 end)()
 
+step("plain amounts keep numeric names separate")
+;(function()
+    clear()
+    local blocked, violations = #BLOCKED, #VIOLATIONS
+    for _, written in ipairs({ "1,234", "1.234", "1 234", "1\194\160234", "1\226\128\175234", "1'234", "1234" }) do
+        for _, event in ipairs({ {"hit", "damage", "Fire"}, {"healed", "heal", "Nature"}, {"energized", "energize", "Mana"} }) do
+            local got = Parser:Parse("Your Spell " .. event[1] .. " You " .. written .. " " .. event[3] .. ".")
+            assertEq(got.amount, 1234, "whole localized amount: " .. written)
+            assertEq(got.toMe, true, "amount separators do not become part of destination")
+            assertEq(got.unit, event[3], "school or power preserved")
+        end
+    end
+    assertEq(Parser:Parse("Your Fireball hit Target 1234567 Fire.").amount, 1234567, "ungrouped amount")
+    assertEq(Parser:Parse("Your Fireball hit [Target] 1 234 567 Fire. (Critical)").amount, 1234567, "multiple groups")
+    assertEq(Parser:Parse("Your Fireball hit Mob 12 34 Fire.").amount, 34, "digits in a name are not a thousands group")
+    assertEq(Parser:Parse("Your Fireball hit [Target] 1 234.").amount, 1234, "amount without school")
+    assertEq(Parser:Parse("Your Fireball hit You 1 234 Fire. (12 Absorbed)").absorbed, 12, "partial amount preserved")
+    assertEq(Parser:Parse("Your Fireball hit Unit-7 123 Fire.").amount, 123, "a numeric name suffix is not part of the amount")
+    assertEq(Parser:Parse("Your Fireball hit [Mob 12] 345 Fire.").amount, 345, "an enclosed numeric name is unambiguous")
+    assertEq(Parser:Parse("Your Fireball hit [Mob 12] 1 345 Fire.").amount, 1345, "an enclosed numeric name with a grouped amount")
+    assertEq(Parser:Parse("Your Fireball hit Mob 12 345 Fire.").amount, nil, "ambiguous plain text does not invent an amount")
+    assertEq(Parser:Parse("Your Fireball hit Target 1 234 Fire.").amount, nil, "spaces alone do not identify a destination boundary")
+    assertEq(Parser:Parse("Your Fireball hit [Target] 1,234 Fire.").amount, 1234, "non-space grouping retains the amount")
+    assertEq(Parser:Parse("Your Fireball hit Unit-7 1234 Fire.").amount, 1234, "an ungrouped four-digit amount")
+
+    assertEq(#BLOCKED, blocked, "no protected action in combat")
+    assertEq(#VIOLATIONS, violations, "no game API violations")
+    clear()
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")
