@@ -622,8 +622,6 @@ function BT:ShowCombat(info)
                 self:CountFight("heal", info.amount)
                 self:CountSpell(info.spell or L["Unnamed heal"], info.amount, info.crit, true, spellIcon)
             elseif pet then
-                -- Pet lines also arrive with My actions: consume just this heal's
-                -- UNIT_COMBAT counterpart, without claiming all incoming heals.
                 self:NoteSelfHeal(info.amount, info.overheal)
             else
                 self:NoteLogIncoming("heal")   -- (your pet's heal on you comes with "My actions" + Pet)

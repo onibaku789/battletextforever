@@ -296,7 +296,7 @@ They follow the **filter selected on the Combat Log tab** (`Blizzard_CombatLog_F
 
 - Your pet's lines are told apart by the source link's GUID (`UnitGUID("pet")`).
 - What happens to you normally comes from `UNIT_COMBAT`. When the log starts delivering it (`NoteLogIncoming`, per kind: damage, miss, heal, power), `UNIT_COMBAT` is ignored for that kind so nothing is doubled; three `UNIT_COMBAT` events with nothing from the log switch it back (`LogCovers`).
-- Your own heals on yourself arrive both ways. `UNIT_COMBAT` heals wait 0.25s and are dropped if the log had one of the same amount in the last 0.6s (`NoteSelfHeal`, `TakeSelfHeal`; a hidden amount matches any). Since 1.7.2 only that one heal is dropped: before, any heal in that window was, so another player's heal at the same moment went missing. Damage you do to yourself is left to `UNIT_COMBAT`.
+- Your own heals and your pet's heals on you arrive both ways. `UNIT_COMBAT` heals wait 0.25s and are dropped if the log had one of the same amount in the last 0.6s (`NoteSelfHeal`, `TakeSelfHeal`; a hidden amount matches any). When `LogCovers` already suppresses the unit event, `NoteCoveredHeal` consumes the corresponding log entry, or keeps the covered event for a later log copy. Both orders leave no stale copy to swallow another heal after coverage expires. The native regression "pet heal copies and readable-log coverage" covers both orders, hidden amounts, expiry and unrelated heals. Since 1.7.2 only one matching heal is dropped; damage you do to yourself is left to `UNIT_COMBAT`.
 
 ### Reading the lines (`Parse.lua`)
 
