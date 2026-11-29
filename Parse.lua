@@ -405,12 +405,20 @@ function Parser:ParseWords(line)
         end
     end
     -- Who it happened to, how much, and of what
-    local dest, amount, unit = after:match("^(.-)%s*(%d[%d%.,]*)%s+(%D+)$")
-    if not dest then dest, amount = after:match("^(.-)%s*(%d[%d%.,]*)$") end
+    local dest, amount, unit
+    -- Use the same grouping rules as linked lines. Try complete numeric tails;
+    -- a number inside a creature's name still has a digit later and is skipped.
+    for at in after:gmatch("()%d+") do
+        local n, tail = ReadAmount(after:sub(at))
+        if n and not tail:find("%d") then
+            dest, amount, unit = Trim(after:sub(1, at - 1)), n, Trim(tail)
+            break
+        end
+    end
     if not dest then dest = after end
     dest = Trim(dest)
     if amount and (info.kind == "damage" or info.kind == "heal" or info.kind == "energize") then
-        info.amount = ToNumber(amount)
+        info.amount = amount
         if unit then
             unit = NoParens(Trim(unit))
             if unit ~= "" then info.unit = unit end
