@@ -2,7 +2,7 @@
 ## Title: BattleText Forever
 ## Notes: Scrolling combat text: your hits and heals, the damage you take, and notifications like loot and experience.
 ## Author: severd8
-## Version: 1.53.0-test.7429
+## Version: 1.53.0-test.7430
 ## IconTexture: Interface\AddOns\BattleTextForever\Media\Icon
 ## OptionalDeps: Masque
 ## SavedVariables: BattleTextForeverDB

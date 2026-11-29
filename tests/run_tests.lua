@@ -11482,5 +11482,67 @@ step("deferred hits and readable heals retain their original fight")
     BT.db = hadDB
 end)()
 
+step("playtest diagnostics remain bounded and redact hidden values")
+;(function()
+    clear()
+    local blocked, violations = #BLOCKED, #VIOLATIONS
+    local previousLog, previousSession = BattleTextForeverTestLog, BT.testSession
+    local previousRecorded, previousWindow = BT.recorded, BT.ShowTextWindow
+    local previousStarted, previousRequested = BT.started, BT.startRequested
+    local previousHidden, previousActs, previousFrom = BT.hiddenSeen, BT.dryActs, BT.dryFrom
+    local previousNeeded, previousDismissed = BT.startNeeded, BT.startHidden
+    BattleTextForeverTestLog = nil
+    BT:StartTestSession()
+    assertEq(BT.TEST_VERSION, "1.53.0-test.7430", "identifiable test build")
+    assertEq(#BattleTextForeverTestLog.sessions, 1, "automatic persistent session")
+    local session = BT.testSession
+    BT:OnCombatLogMessage("Your Fireball hit Target 10 Fire.",nil,nil,nil,Enum.CombatLogMessageOrder.Newest)
+    BT:OnCombatLogMessage(Secret("live"),nil,nil,nil,Enum.CombatLogMessageOrder.Newest)
+    BT:OnCombatLogMessage("history",nil,nil,nil,Enum.CombatLogMessageOrder.Oldest)
+    assertEq(session.counts.fresh, 2, "history is not fresh traffic")
+    assertEq(session.counts.read, 1, "parsed traffic counter")
+    assertEq(session.counts.hidden, 1, "hidden traffic counter")
+    assertEq(session.counts.history, 1, "replay traffic counter")
+    COMBAT = true
+    fire("PLAYER_REGEN_DISABLED")
+    for i=1,8 do BT:NoteAction(GetTime()); Advance(3) end
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    local events = table.concat(session.events,"\n")
+    assert(events:find("WATCHDOG_OUTAGE",1,true), "outage state is recorded without verbose debug")
+    assert(events:find("COMBAT_END",1,true), "fight boundaries are recorded")
+    BT:TraceTest("SECRET_TEST", Secret("private"), Secret(123), Secret(true), nil)
+    assert(session.events[#session.events]:find("(hidden)",1,true), "hidden values are redacted")
+    for i=1,950 do BT:TraceTest("BOUNDED",i) end
+    assert(#session.events <= 800, "automatic trace is bounded")
+    BT.recorded={"detailed line",Secret("private detail")}
+    fire("PLAYER_LOGOUT")
+    assertEq(session.details[1],"detailed line","details are persisted at logout")
+    assertEq(session.details[2],"(hidden)","hidden details are never persisted")
+    BT:StartTestSession()
+    BT:StartTestSession()
+    assertEq(#BattleTextForeverTestLog.sessions,3,"three sessions are retained")
+    assertEq(BattleTextForeverTestLog.sessions[1],session,"previous session survives reload")
+    BT:StartTestSession()
+    assertEq(#BattleTextForeverTestLog.sessions,3,"session history is bounded")
+    local text
+    BT.ShowTextWindow=function(_,title,body) text=body end
+    SlashCmdList.BATTLETEXTFOREVER("trace")
+    assert(text:find(BT.TEST_VERSION,1,true),"trace shows the running version")
+    local recorded=BT.recorded
+    SlashCmdList.BATTLETEXTFOREVER("mark saw the start button")
+    assert(BT.testSession.events[#BT.testSession.events]:find("saw the start button",1,true),"user marker is retained")
+    assertEq(BT.recorded,recorded,"trace does not overwrite existing debug data")
+    assertEq(#BLOCKED,blocked,"no protected actions in combat")
+    assertEq(#VIOLATIONS,violations,"no game API violations")
+    BT.ShowTextWindow, BT.recorded = previousWindow, previousRecorded
+    BattleTextForeverTestLog, BT.testSession = previousLog, previousSession
+    BT.started, BT.startRequested = previousStarted, previousRequested
+    BT.hiddenSeen, BT.dryActs, BT.dryFrom = previousHidden, previousActs, previousFrom
+    BT.startNeeded, BT.startHidden = previousNeeded, previousDismissed
+    BT:UpdateStartButton()
+    clear()
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")
