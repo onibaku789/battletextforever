@@ -10948,5 +10948,83 @@ step("heal recipient identity remains unambiguous through cast completion")
     COMBAT, BT.db.debug = combatWas, debugWas
 end)()
 
+step("interrupt aliases retain stable cast and unit identities")
+;(function()
+    clear()
+    local stateKeys = { "who", "unit", "pet", "restrictedMap" }
+    local stateWas = {}
+    for _, key in ipairs(stateKeys) do stateWas[key] = STATE[key] end
+    local unitCopy = {}
+    for key, value in pairs(STATE.unit) do unitCopy[key] = value end
+    STATE.who, STATE.unit, STATE.restrictedMap = {}, unitCopy, false
+    local fields = { "Notify", "interrupted", "kick", "petName", "petGUID" }
+    local was = {}
+    for _, key in ipairs(fields) do was[key] = BT[key] end
+    BT.interrupted, BT.kick = nil, nil
+    local enabled = BT.db.nInterrupts
+    BT.db.nInterrupts = true
+    STATE.pet = true
+    STATE.unit.casterA = { enemy=true, guid="Creature-0-1-2-3-4-000099" }
+    STATE.unit.casterB = { enemy=true, guid="Creature-0-1-2-3-4-000098" }
+    STATE.who.target, STATE.who.nameplate1, STATE.who.nameplate2 = "casterA", "casterA", "casterB"
+    local notices = {}
+    BT.Notify = function(_, text) notices[#notices+1] = text end
+    local function interrupted(unit, cast, bar, by)
+        fire("UNIT_SPELLCAST_INTERRUPTED", unit, cast, 116, by or UnitGUID("player"), bar)
+    end
+    interrupted("target", Secret("cast-a"), 101)
+    interrupted("nameplate1", Secret("cast-a"), 101)
+    assertEq(#notices, 1, "aliases of one hidden cast appear once")
+    interrupted("nameplate2", Secret("cast-b"), 102, UnitGUID("pet"))
+    assertEq(#notices, 2, "distinct hidden casts do not share one dedup key")
+    interrupted("target", Secret("cast-c"), 103)
+    assertEq(#notices, 3, "second cast on the same target is preserved")
+    interrupted("nameplate2", Secret("cast-d"), 103)
+    assertEq(#notices, 4, "bar IDs are scoped to the unit")
+    interrupted("target", "Cast-readable", 104)
+    interrupted("nameplate1", "Cast-readable", nil)
+    assertEq(#notices, 5, "readable cast GUID remains the primary identity")
+    interrupted("target", Secret("cast-e"), Secret(105))
+    interrupted("nameplate2", nil, nil)
+    assertEq(#notices, 7, "unknown identities never suppress unrelated interrupts")
+    interrupted("target", "Cast-other-player", 106, "Player-9-OTHER")
+    assertEq(#notices, 7, "ownership still excludes someone else's interrupt")
+    Advance(1.1)
+    interrupted("target", Secret("later-cast"), 101)
+    assertEq(#notices, 8, "expired identities are discarded")
+
+    BT.interrupted, notices = nil, {}
+    STATE.who.target, STATE.who.nameplate1, STATE.who.focus = "casterA", "casterA", "casterA"
+    interrupted("target", Secret("Cast-upgrade"), 201)
+    interrupted("nameplate1", "Cast-upgrade", 201)
+    interrupted("focus", "Cast-upgrade", nil)
+    assertEq(#notices, 1, "a matched alias retains its newly readable cast GUID")
+    BT.interrupted, notices = nil, {}
+    local oldGUID = UnitGUID
+    local hiddenUnit = true
+    rawset(_G, "UnitGUID", function(unit)
+        local guid = oldGUID(unit)
+        if hiddenUnit and (unit == "target" or unit == "nameplate1" or unit == "focus") then return Secret(guid) end
+        return guid
+    end)
+    interrupted("target", "Cast-guid-upgrade", 202)
+    hiddenUnit = false
+    interrupted("nameplate1", "Cast-guid-upgrade", 202)
+    interrupted("focus", Secret("Cast-guid-upgrade"), 202)
+    assertEq(#notices, 1, "a readable cast GUID can establish the unit identity for later aliases")
+    BT.interrupted, notices, hiddenUnit = nil, {}, true
+    interrupted("target", Secret("Cast-target-before"), 203)
+    Advance(0.1)
+    STATE.who.target = "casterB"
+    interrupted("target", Secret("Cast-target-after"), 203)
+    assertEq(#notices, 2, "a reused target token cannot establish historical unit identity")
+    assertEq(#BT.interrupted, 0, "a bar without a readable unit GUID is not retained as an identity")
+    rawset(_G, "UnitGUID", oldGUID)
+    clear()
+    for _, key in ipairs(fields) do BT[key] = was[key] end
+    for _, key in ipairs(stateKeys) do STATE[key] = stateWas[key] end
+    BT.db.nInterrupts = enabled
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")
