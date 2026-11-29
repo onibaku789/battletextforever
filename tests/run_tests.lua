@@ -11026,5 +11026,50 @@ step("interrupt aliases retain stable cast and unit identities")
     BT.db.nInterrupts = enabled
 end)()
 
+step("opening the combat log needs fresh data to confirm startup")
+;(function()
+    clear()
+    assertEq(COMBAT, false, "startup regression begins outside combat")
+    local blocked = #BLOCKED
+    local enabled, debug, reminder = BT.db.enabled, BT.db.debug, BT.db.startReminder
+    local selected = FCFDock_GetSelectedWindow(GENERAL_CHAT_DOCK)
+    local keys = { "started", "hiddenSeen", "startRequested", "startNeeded", "startHidden",
+        "startPending", "startReminded", "startFailSaid", "dryActs", "dryFrom", "actedInFight",
+        "actTimes", "fight", "lastFight" }
+    local saved = {}
+    for _, key in ipairs(keys) do saved[key] = BT[key] BT[key] = nil end
+    BT.db.enabled, BT.db.debug, BT.db.startReminder = true, false, false
+    ClickTab(ChatFrame1Tab)
+    BT:UpdateStartButton()
+    ClickTab(ChatFrame2Tab)
+    assertEq(BT.startRequested, true, "opening the window starts an unconfirmed attempt")
+    COMBAT = true
+    for i = 1, 8 do BT:NoteAction(GetTime()) Advance(3) end
+    assertEq(BT.started, nil, "a window with no live log does not stay started forever")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT.startButton:IsShown(), true, "failed startup can be retried")
+    ClickTab(ChatFrame1Tab)
+    ClickTab(ChatFrame2Tab)
+    assertEq(BT.startRequested, true, "retry still needs live data")
+    fire("COMBAT_LOG_MESSAGE", "unparsed fresh line", nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+    assertEq(BT.startRequested, nil, "fresh data confirms the startup attempt")
+    assertEq(BT.started, true, "confirmed startup remains running")
+    assertEq(BT.startButton:IsShown(), false, "confirmed startup hides restart")
+    BT.started, BT.startRequested = nil, true
+    fire("COMBAT_LOG_MESSAGE", "history", nil, nil, nil, Enum.CombatLogMessageOrder.Oldest)
+    assertEq(BT.startRequested, true, "history never confirms startup")
+    assertEq(BT.started, nil, "history does not mark startup complete")
+    assertEq(#BLOCKED, blocked, "startup checks perform no protected actions in combat")
+    clear()
+    local tab = selected == ChatFrame2 and ChatFrame2Tab or selected == ChatFrame3 and ChatFrame3Tab or ChatFrame1Tab
+    ClickTab(tab)
+    BT.db.enabled, BT.db.debug, BT.db.startReminder = enabled, debug, reminder
+    for _, key in ipairs(keys) do BT[key] = saved[key] end
+    BT:UpdateStartButton()
+    BT:SetStartMacro()
+    assertClean("after the startup confirmation regression")
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")

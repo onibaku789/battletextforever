@@ -3076,7 +3076,7 @@ function BT:OnCombatLogMessage(message, _, _, _, order)
     local oldest = Enum and Enum.CombatLogMessageOrder and Enum.CombatLogMessageOrder.Oldest
     if oldest ~= nil and not IsSecret(order) and order == oldest then return end
     self.dryActs, self.dryFrom = 0, nil
-    self.startRequested = nil   -- a fresh line confirms the attempt
+    self.startRequested = nil
     if not self.started then
         self.started = true   -- the lines are flowing
         self:UpdateStartButton()
