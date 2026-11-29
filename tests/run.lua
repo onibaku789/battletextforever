@@ -24,4 +24,10 @@ if scenario == "tests/run_tests.lua" then
     local lua = arg and arg[-1] or "lua5.1"
     local code = os.execute(lua .. " tests/run.lua reload-in-combat")
     if code ~= 0 and code ~= true then os.exit(1) end
+    for _, name in ipairs({
+        "combat-keyboard-release",
+    }) do
+        local regression = os.execute(lua .. " tests/regressions/" .. name .. ".lua")
+        if regression ~= 0 and regression ~= true then os.exit(1) end
+    end
 end
