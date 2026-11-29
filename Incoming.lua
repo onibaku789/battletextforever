@@ -719,6 +719,7 @@ end
 -- as it lands (Regrowth) leaves a buff, so it's learned as one (SeenBuffs), but it's a heal.
 local HEAL_CAST_TIME = 0.3
 function BT:NoteHealCast(id, name)
+    if not self:HelpedUnit() then self.healCast = nil return end
     -- (the server's own cast of the same name, just after Holy Shock's: the same one)
     local was = self.healCast
     if was and was.name == name and GetTime() - was.at < 0.05 then return end
@@ -829,7 +830,10 @@ function BT:OnSpellSent(target, spellId)
         self:Record("SENT " .. tostring(id) .. " to " .. tostring(unit or "?") .. why
             .. (shape and (" [sent " .. shape .. "]") or ""))
     end
-    if not unit then return end
+    if not unit then
+        if ambiguousName then self.sent = { at = GetTime(), id = id, name = name, ambiguous = true } end
+        return
+    end
     local ok, guid = pcall(UnitGUID, unit)
     self.sent = { at = GetTime(), id = id, name = name, unit = LastingUnit(unit), guid = ok and Str(guid) or nil,
         me = Flag(UnitIsUnit, unit, "player"), help = CanHelp(unit) }
@@ -852,6 +856,7 @@ function BT:HelpedUnit()
     local d = self.dest
     if d and d.at == GetTime() then
         local s = d.sent
+        if s.ambiguous then return nil, s end
         if s.me then return "player", s end
         if s.help then return s.unit, s end
         -- (sent to an enemy: as below)
@@ -869,6 +874,7 @@ end
 -- What to know the friend your helpful cast went to by (as UnitKey has it)
 function BT:HelpedKey()
     local unit, s = self:HelpedUnit()
+    if not unit then return nil end
     if s and s.guid then return s.guid end
     local ok, guid = pcall(UnitGUID, unit)
     guid = ok and Str(guid) or nil

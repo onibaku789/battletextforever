@@ -10649,5 +10649,103 @@ step("crits above their area")
     clear()
 end)()
 
+step("heal recipient identity remains unambiguous through cast completion")
+;(function()
+    clear()
+    local stateKeys = { "who", "unit", "spellNames", "helpful", "class", "restrictedMap", "group" }
+    local stateWas = {}
+    for _, key in ipairs(stateKeys) do stateWas[key] = STATE[key] end
+    local function copy(t)
+        local out = {}
+        for key, value in pairs(t or {}) do out[key] = value end
+        return out
+    end
+    STATE.who, STATE.unit, STATE.spellNames = {}, copy(STATE.unit), copy(STATE.spellNames)
+    STATE.helpful, STATE.restrictedMap, STATE.group = {}, false, false
+    local fields = { "sent", "dest", "dots", "selfHots", "healCast", "friendHeal", "mending", "vigil",
+        "vigilHeal", "areaOn", "flying", "thrown", "buffShields", "lastCast", "healsLiveAt", "seq",
+        "flushing", "actTimes", "actedInFight", "strangerHeal", "dryActs", "dryFrom", "hiddenSeen",
+        "hiddenAt", "groupAt", "grouped", "fight" }
+    local was = {}
+    for _, key in ipairs(fields) do was[key], BT[key] = BT[key], nil end
+    local combatWas, debugWas = COMBAT, BT.db.debug
+    COMBAT, BT.db.debug = false, false
+    STATE.unit.aliceA = { name="Alice-RealmA", guid="Player-1-AAAA", enemy=false }
+    STATE.unit.aliceB = { name="Alice-RealmB", guid="Player-2-BBBB", enemy=false }
+    STATE.who.target, STATE.who.party1 = "aliceA", "aliceB"
+    BT:OnSpellSent("Alice-RealmB", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "full identity wins over earlier short name")
+    BT:OnSpellSent("Alice", 139)
+    assertEq(BT.sent and BT.sent.ambiguous, true, "ambiguous short names remain explicitly unknown")
+    assertEq(BT.sent.guid, nil, "ambiguous short names have no guessed GUID")
+    STATE.who.target = nil
+    BT:OnSpellSent("alice", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "unique short names remain supported")
+    STATE.who.mouseover = "aliceB"
+    BT:OnSpellSent("Alice", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "aliases for one unit are not ambiguity")
+    STATE.who.target = "aliceA"
+    BT:OnSpellSent("Player-2-BBBB", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "exact GUID remains supported")
+    local oldName = UnitName
+    rawset(_G, "UnitName", function(u)
+        local n = oldName(u)
+        if type(n)=="string" then local first,realm=n:match("^(.-)%-(.+)$"); if first then return first,realm end end
+        return n
+    end)
+    BT:OnSpellSent("Alice-RealmB", 139)
+    assertEq(BT.sent and BT.sent.guid, "Player-2-BBBB", "separate UnitName realm is respected")
+    rawset(_G, "UnitName", oldName)
+
+    STATE.class = "PRIEST"
+    STATE.spellNames[139], STATE.spellNames[5185] = "Renew", "Healing Touch"
+    STATE.spellNames[33076], STATE.spellNames[1310911], STATE.spellNames[402174] = "Prayer of Mending", "Light's Vigil", "Penance"
+    STATE.helpful = { [139]=true, [5185]=true, [33076]=true, [1310911]=true, [402174]=true }
+    STATE.who.target, STATE.who.party1, STATE.who.mouseover = "aliceA", "aliceB", nil
+    BT:OnSpellSent("Alice", 139)
+    BT:OnSpellcast(139)
+    assertEq(BT:HelpedUnit(), nil, "ambiguous recipient survives cast completion")
+    assertEq(BT:HelpedKey(), nil, "ambiguous recipient has no target fallback")
+    assertEq(BT.dots and BT.dots["Player-1-AAAA"] and BT.dots["Player-1-AAAA"].Renew, nil, "ambiguous Renew is not tracked on the target")
+    assertEq(BT.selfHots and BT.selfHots.Renew, nil, "ambiguous Renew is not tracked on the player")
+    BT:OnSpellSent("Alice", 5185)
+    BT:OnSpellcast(5185)
+    assertEq(BT.friendHeal, nil, "ambiguous direct heal has no friend tracker")
+    assertEq(BT.healCast, nil, "ambiguous direct heal has no self tracker")
+    for _, id in ipairs({33076, 1310911, 402174}) do
+        BT:OnSpellSent("Alice", id)
+        BT:OnSpellcast(id)
+    end
+    assertEq(BT.mending, nil, "ambiguous Mending has no unrestricted tracker")
+    assertEq(BT.vigil, nil, "ambiguous Vigil has no unrestricted tracker")
+    assertEq(BT.areaOn and BT.areaOn.Penance, nil, "ambiguous Penance has no guessed channel target")
+    STATE.who.target, STATE.who.party1, STATE.who.party2 = nil, "aliceA", "aliceB"
+    BT:OnSpellSent("Alice", 139)
+    BT:OnSpellcast(139)
+    assertEq(BT:HelpedUnit(), nil, "absence of target does not turn an ambiguous heal into a self heal")
+    assertEq(BT.selfHots and BT.selfHots.Renew, nil, "no target does not create a guessed self HoT")
+    BT:OnSpellSent("Alice", 5185)
+    BT:OnSpellcast(5185)
+    assertEq(BT.healCast, nil, "no target does not create a guessed self direct heal")
+    Advance(0.1)
+    BT.sent = nil
+    BT:OnSpellcast(139)
+    assertEq(BT:HelpedUnit(), "player", "no SENT information retains legacy self fallback")
+    assertEq(BT.selfHots.Renew.name, "Renew", "no SENT information still tracks self HoTs")
+    Advance(0.1)
+    STATE.who.target = "aliceA"
+    BT:OnSpellSent("Alice-RealmB", 139)
+    BT:OnSpellcast(139)
+    assertEq(BT.dots["Player-2-BBBB"].Renew.name, "Renew", "qualified recipient tracks the correct HoT")
+    Advance(0.1)
+    BT.sent = nil
+    BT:OnSpellcast(139)
+    assertEq(BT.dots["Player-1-AAAA"].Renew.name, "Renew", "no SENT information retains legacy target fallback")
+    clear()
+    for _, key in ipairs(fields) do BT[key] = was[key] end
+    for _, key in ipairs(stateKeys) do STATE[key] = stateWas[key] end
+    COMBAT, BT.db.debug = combatWas, debugWas
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")

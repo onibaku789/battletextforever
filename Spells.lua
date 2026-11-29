@@ -347,6 +347,7 @@ end
 -- Who a helpful spell you cast just now went to (HelpedUnit), by GUID
 local function HelpedGUID()
     local unit, s = BT:HelpedUnit()
+    if not unit then return nil end
     if s and s.guid then return s.guid, unit end
     local ok, guid = pcall(UnitGUID, unit)
     return ok and Str(guid) or nil, unit
@@ -356,6 +357,10 @@ end
 -- that land on them and their party in the next VIGIL_TIME are the Vigil's, one on each, except
 -- the first on the one you Holy Shocked (that's Holy Shock's own heal).
 function BT:NoteVigilCast(id, name)
+    if not self:HelpedUnit() then
+        if self:IsVigil(name) then self.vigil = nil end
+        return
+    end
     if self:IsVigil(name) then
         if not self:HealGoesToTarget() and Flag(UnitCanAttack, "player", "target") then return end   -- (on an enemy it adds damage, not heals)
         local guid = HelpedGUID()
@@ -382,6 +387,7 @@ end
 -- Your Prayer of Mending cast: on the friend it went to (or you)
 function BT:NoteMendingCast(id, name)
     if not self:IsMending(name) then return end
+    if not self:HelpedUnit() then self.mending = nil return end
     self.mending = { id = id, name = name, at = GetTime(), key = self:HealGoesToTarget() and self:HelpedKey() or nil,
         left = MENDING_JUMPS }
 end
@@ -433,6 +439,7 @@ end
 -- in the next FRIEND_HEAL_TIME is still that cast's. A spell the game calls helpful, or one that
 -- heals a friend and hurts an enemy. The server's own cast of the same name in that frame is the same one.
 function BT:NoteFriendCast(id, name)
+    if not self:HelpedUnit() then return end
     if not self:HealGoesToTarget() then return end
     local now, f = GetTime(), self.friendHeal
     if f and f.name == name and now - f.at < 0.05 then return end
