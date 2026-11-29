@@ -220,15 +220,17 @@ function BT:LogDelivers(what)
 end
 
 -- The fight's totals, for the summary when it ends (only numbers the game lets be read)
-function BT:CountFight(what, n)
-    local f = not self.testing and self.fight   -- (sample text isn't the fight's)
+function BT:CountFight(what, n, fight)
+    if fight == nil then fight = self.fight end   -- false means it happened outside combat
+    local f = not self.testing and fight   -- (sample text isn't the fight's)
     if f and type(n) == "number" and n > 0 then f[what] = f[what] + n end
 end
 
 -- The same, by spell, for /btf last. name: what the hit was named (or "Auto attack",
 -- "Unnamed Fire"); heal: a heal; icon: as text, for the window.
-function BT:CountSpell(name, n, crit, heal, icon)
-    local f = not self.testing and self.fight
+function BT:CountSpell(name, n, crit, heal, icon, fight)
+    if fight == nil then fight = self.fight end
+    local f = not self.testing and fight
     if not f or type(n) ~= "number" or n <= 0 or not name then return end
     f.spells = f.spells or {}
     local key = (heal and "heal:" or "damage:") .. name
@@ -280,13 +282,47 @@ function BT:FightLine(f)
     return L["%s in %ss"]:format(table.concat(parts, ", "), f.secs)
 end
 
+-- Frame queues and attribution timers retain the fight they came from. The
+-- summary closes at combat end and is published once their work has settled.
+function BT:RetainFightEvent(f)
+    if f then f.pending = (f.pending or 0) + 1 end
+end
+
+function BT:ReleaseFightEvent(f)
+    if not f then return end
+    f.pending = f.pending - 1
+    self:FinishFight(f)
+end
+
+function BT:AfterFightEvent(f, delay, callback)
+    if not (C_Timer and C_Timer.After) then return callback() end
+    self:RetainFightEvent(f)
+    C_Timer.After(delay, function()
+        local ok, err = pcall(callback)
+        BT:ReleaseFightEvent(f)
+        if not ok then error(err, 0) end
+    end)
+end
+
+function BT:FinishFight(f)
+    if not f.closed or f.finished or (f.pending or 0) > 0 then return end
+    f.finished = true
+    if f.damage == 0 and f.heal == 0 then return end
+    local last = self.lastFight
+    if not last or (f.serial and last.serial and f.serial >= last.serial)
+        or (not (f.serial and last.serial) and f.start >= last.start) then
+        self.lastFight = f
+    end
+    if self.db.nSummary then self:Notify(self:FightLine(f), self.TEXT_COLORS.notify) end
+end
+
 function BT:FightSummary()
     local f = self.fight
     self.fight = nil
-    if not f or (f.damage == 0 and f.heal == 0) then return end
+    if not f then return end
     f.secs = math.max(1, math.floor(GetTime() - f.start + 0.5))
-    self.lastFight = f
-    if self.db.nSummary then self:Notify(self:FightLine(f), self.TEXT_COLORS.notify) end
+    f.closed = true
+    self:FinishFight(f)
 end
 
 -- The game's sounds you can pick for a crit or a killing blow, by their SOUNDKIT
@@ -1125,7 +1161,7 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
             end
         end
     elseif action == "HEAL" then
-        local at = GetTime()
+        local at, fight = GetTime(), self.fight or false
         self:GraveHealLanded(at, Num(school))   -- (Touch of the Grave's hit on the mob comes with it)
         if self:LogCovers("heal") then return end
         -- Your own heals on yourself also come from the combat log, with the
@@ -1145,8 +1181,8 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
             if cast then
                 local rule = BT:SpellRule(cast.name)
                 if n and n > 0 then   -- counted before any setting hides it, as everywhere else
-                    BT:CountFight("heal", n)
-                    BT:CountSpell(cast.name, n, crit, true, BT:IconText(cast.id))
+                    BT:CountFight("heal", n, fight)
+                    BT:CountSpell(cast.name, n, crit, true, BT:IconText(cast.id), fight)
                 end
                 if not BT.db.inHeals or (rule and rule.hide) then return end
                 if rule and rule.color then color = rule.color end
@@ -1161,7 +1197,7 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
                 BT:Emit(BT:HealArea("incoming"), "+" .. Commas(n) .. after, color, { crit = crit, amount = n })
             end
         end
-        if C_Timer and C_Timer.After then C_Timer.After(0.25, show) else show() end
+        self:AfterFightEvent(fight, 0.25, show)
     elseif action == "ENERGIZE" then
         self:LifeTapLogged()
         self.energizeAt = GetTime()   -- (a block's Shield Specialization mana is this, then)

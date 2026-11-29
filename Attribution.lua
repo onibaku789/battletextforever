@@ -174,7 +174,7 @@ function BT:WaitForSwing(h, late)
     end
     -- (late: it has waited some of that already)
     local wait = late and math.max(0, SEAL_SWING_TIME - (GetTime() - h.time)) or SEAL_SWING_TIME
-    if C_Timer and C_Timer.After then C_Timer.After(wait, over) else over() end
+    self:AfterFightEvent(h.fight, wait, over)
     return true
 end
 
@@ -436,6 +436,8 @@ function BT:Queue(event)
     local seq = self.seq or {}
     self.seq = seq
     event.time = GetTime()
+    if event.fight == nil then event.fight = self.fight or false end
+    if event.hit then self:RetainFightEvent(event.fight) end
     seq[#seq + 1] = event
     if C_Timer and C_Timer.After then
         self:FlushSoon()
@@ -462,6 +464,9 @@ function BT:FlushHits(all)
         local last = first
         while seq[last + 1] and seq[last + 1].time == seq[first].time do last = last + 1 end
         self:ResolveFrame(seq, first, last)
+        for i = first, last do
+            if seq[i].hit then self:ReleaseFightEvent(seq[i].fight) end
+        end
         first = last + 1
     end
     local left = {}
@@ -1854,7 +1859,7 @@ function BT:WaitForLine(h, fallback)
     end
     -- (from the hit's own moment: it's worked out a frame or more after it came)
     local left = math.max(0, wait - (GetTime() - h.time))
-    if C_Timer and C_Timer.After then C_Timer.After(left, over) else over() end
+    self:AfterFightEvent(h.fight, left, over)
     return true
 end
 
@@ -2120,7 +2125,7 @@ function BT:WaitForGrave(h)
             end
         end
     end
-    if C_Timer and C_Timer.After then C_Timer.After(GRAVE_TIME, over) else over() end
+    self:AfterFightEvent(h.fight, GRAVE_TIME, over)
     return true
 end
 
@@ -2213,7 +2218,7 @@ function BT:HoldFirstPart(h, spell, seq, first, last, i)
                 why or ("cast of " .. tostring(spell.name) .. ", no second part")), h.time)
         end
     end
-    if C_Timer and C_Timer.After then C_Timer.After(PART_WAIT, over) else over() end
+    self:AfterFightEvent(h.fight, PART_WAIT, over)
     return true
 end
 
@@ -2785,10 +2790,10 @@ function BT:ShowUnitHit(h, what, spell, area)
     local own = spellName and self:RuleIcon(spellName)
     if own then icon = own end
     if h.kind == "damage" or h.kind == "heal" then
-        self:CountFight(h.kind, h.n)
+        self:CountFight(h.kind, h.n, h.fight)
         self:CountSpell((petSwing or "")
             .. (spellName or (h.kind == "heal" and L["Unnamed heal"]) or UnnamedHit(Num(h.school))), h.n, h.crit,
-            h.kind == "heal", icon)
+            h.kind == "heal", icon, h.fight)
     end
     if petSwing and not db.outPet then return "your pet's hits are turned off" end
     if ((swing and not petSwing) or (spell and spell.auto)) and not db.outSwings then
