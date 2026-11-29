@@ -4895,6 +4895,86 @@ assertEq(BT.areas.outgoing.mover:IsShown(), false, "locked again")
 BT.db.areas.outgoing.x = 400
 SlashCmdList.BATTLETEXTFOREVER("reset")
 assertEq(BT.db.areas.outgoing.x, 305, "positions reset")
+-- "Crits in their own box" (1.52.0): each area's crits hold in a box you move like the areas
+do
+    local a = BT.areas.outgoing
+    local box = a.critBox
+    SlashCmdList.BATTLETEXTFOREVER("unlock")
+    assertEq(box:IsShown(), false, "crit boxes stay hidden until the option is on")
+    BT.db.critBox = true
+    BT:ApplyAreas()
+    assertEq(box:IsShown() and BT.areas.incoming.critBox:IsShown(), true, "on and unlocked: a crit box for each area")
+    assertEq(box.__rel == a and box.__point, "CENTER", "it hangs from its area, so moving the area takes it along")
+    assertEq(box.__pos[1] .. "," .. box.__pos[2], "0," .. -math.floor(BT:AreaHeight(a) / 2),
+        "until it's moved: mid-height, where crits held before")
+    BT.db.sticky = false
+    BT:ApplyAreas()
+    assertEq(box:IsShown(), false, "crits that don't hold have no box")
+    BT.db.sticky = true
+    BT:ApplyAreas()
+    -- dragged: its middle is kept from the area's top middle
+    local cx, cy, ax, top = 520, 300, 400, 380
+    box.GetCenter = function() return cx, cy end
+    a.GetCenter = function() return ax, 260 end
+    a.GetTop = function() return top end
+    box.__scripts.OnDragStart(box)
+    assertEq(box.__moving, true, "it drags")
+    box.__scripts.OnDragStop(box)
+    assertEq(BT.db.critSpots.outgoing.x .. "," .. BT.db.critSpots.outgoing.y, "120,-80", "where it was dropped")
+    assertEq(box.__rel == a and box.__pos[1] .. "," .. box.__pos[2], "120,-80", "and hangs from its area again")
+    box.GetCenter, a.GetCenter, a.GetTop = nil, nil, nil
+    -- a click picks it; the arrow keys nudge it
+    box.__scripts.OnMouseDown(box, "LeftButton")
+    assertEq(BT.selectedArea == box and box.selected[1]:IsShown(), true, "picked, with a gold edge")
+    local keys = BT.nudgeKeys
+    keys.__scripts.OnKeyDown(keys, "LEFT")
+    STATE.shift = true
+    keys.__scripts.OnKeyDown(keys, "UP")
+    STATE.shift = nil
+    assertEq(BT.db.critSpots.outgoing.x .. "," .. BT.db.critSpots.outgoing.y, "119,-70", "nudged")
+    assertEq(BT.db.areas.outgoing.x, 305, "the area itself stays put")
+    BT:SelectArea(nil)
+    -- a crit holds in the box: its middle, the next one above
+    SlashCmdList.BATTLETEXTFOREVER("lock")
+    assertEq(box:IsShown(), false, "locked: the box hides")
+    clear()
+    log(hit("Claw", 16827, 100, "Physical", "(Critical)"))
+    log(hit("Claw", 16827, 110, "Physical", "(Critical)"))
+    Advance(0.5)
+    local c1, c2 = a.active[1], a.active[2]
+    assertEq(c1.inBox and c1.anchor, "CENTER", "a crit lines up on the box's middle")
+    assertEq(c1.__point .. " " .. c1.__pos[1] .. "," .. c1.__pos[2], "CENTER 119,-70", "in the box")
+    assertEq(c2.__pos[1] .. "," .. c2.__pos[2], "119," .. (-70 + 30 + 4), "the next one just above it")
+    -- a normal line keeps scrolling in the area
+    log(hit("Claw", 16827, 40))
+    assertEq(a.active[3].inBox, false, "a normal hit isn't in the box")
+    -- the crit size reaches past 250% now
+    clear()
+    BT.db.critScale = 400
+    log(hit("Claw", 16827, 100, "Physical", "(Critical)"))
+    assertEq(a.active[1].text.__font[2], 80, "400% of the text size")
+    BT.db.critScale = 150
+    -- shared settings: crit spots are places, taken only with positions
+    local t = BT:ReadSettings(BT:ExportSettings())
+    assertEq(t.critSpots.outgoing.x, 119, "crit spots go along with shared settings")
+    local bad = BT:ReadSettings("BTF1:" .. BT.Serialize({ critSpots = { outgoing = { x = "a" }, nowhere = { x = 1, y = 2 }, heal = { x = 5000, y = 3 } } }))
+    assertEq(bad.critSpots.outgoing == nil and bad.critSpots.nowhere == nil and bad.critSpots.heal.x, 2000, "and are checked when read")
+    BT.db.critSpots = {}
+    BT:TakeSettings({ critSpots = { heal = { x = 1, y = 2 } } }, false)
+    assertEq(BT.db.critSpots.heal, nil, "not taken without positions")
+    BT:TakeSettings({ critSpots = { heal = { x = 1, y = 2 } } }, true)
+    assertEq(BT.db.critSpots.heal.y, 2, "taken with them")
+    -- reset puts them back
+    SlashCmdList.BATTLETEXTFOREVER("reset")
+    assertEq(next(BT.db.critSpots), nil, "reset: crit boxes back to their usual spot")
+    BT.db.critBox = false
+    clear()
+    log(hit("Claw", 16827, 100, "Physical", "(Critical)"))
+    Advance(0.5)
+    assertEq(a.active[1].inBox, false, "off: crits hold where they did before")
+    assertEq(a.active[1].__pos[2], -math.floor(BT:AreaHeight(a) / 2), "mid-height")
+    clear()
+end
 -- Lines start at the box's edge (1.43.0; a player: "Pop Left shows on the right"). Saved places
 -- from before move by half a box, so the text stays where it was on screen.
 do
@@ -5143,7 +5223,7 @@ for _, f in ipairs(ALL_FRAMES) do
         end
     end
 end
-assertEq(switches, 65, "the switches are there")
+assertEq(switches, 68, "the switches are there")
 -- A switch's label is part of it: its click area stretches over the text
 for _, f in ipairs(ALL_FRAMES) do
     if f.isSwitch and f.key and inWindow(f) then
@@ -10339,6 +10419,56 @@ step("your hits and misses over the enemy's nameplate (Layout tab: Enemy namepla
     STATE.who.target, STATE.who.nameplate4, STATE.who.nameplate6 = nil, nil, nil
     STATE.unit.plateMob, STATE.unit.farMob = nil, nil
     SetIcons(true)
+end)()
+
+step("crit colors for heals and crits on you")
+-- "Crit heals" and "Crits on you" (1.52.0): their own crit colors, each with its own switch
+;(function()
+    STATE.who.target = "friend"
+    local castN = 0
+    local function healed(...)
+        castN = castN + 1
+        fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-hc-" .. castN, 5185)
+        fire("UNIT_COMBAT", ...)
+    end
+    local namesWere, iconsWere = BT.db.healNames, BT.db.healIcons
+    BT.db.healNames, BT.db.healIcons = false, false
+    local function newestOf(area) BT:FlushHits(true) local a = BT.areas[area].active return a[#a] end
+    BT.db.healCritColor = true
+    healed("target", "HEAL", "CRITICAL", 121, 2)
+    assert(isColor(newestOf(BT:HealArea("outgoing")), C.healCrit), "Crit heals on: a crit heal takes its color")
+    healed("target", "HEAL", "", 122, 2)
+    assert(isColor(newestOf(BT:HealArea("outgoing")), C.heal), "a plain heal keeps the heal color")
+    healed("target", "HEAL", "CRITICAL", Secret(123), 2)
+    assert(isColor(newestOf(BT:HealArea("outgoing")), C.healCrit), "a hidden crit heal too")
+    BT.db.critColor = true
+    healed("target", "HEAL", "CRITICAL", 124, 2)
+    assert(isColor(newestOf(BT:HealArea("outgoing")), C.healCrit), "\"Your crits\" leaves heals to their own")
+    BT.db.critColor = false
+    BT.db.healCritColor = false
+    healed("target", "HEAL", "CRITICAL", 125, 2)
+    assert(isColor(newestOf(BT:HealArea("outgoing")), C.heal), "off: the heal color")
+    -- on you
+    local inc = BT:Area("InDamage")
+    fire("UNIT_COMBAT", "player", "WOUND", "CRITICAL", 58, 1)
+    assert(isColor(newestOf(inc), C.inDamage), "a crit on you: the usual color while it's off")
+    BT.db.inCritColor = true
+    fire("UNIT_COMBAT", "player", "WOUND", "CRITICAL", 59, 1)
+    assert(isColor(newestOf(inc), C.inCrit), "Crits on you on: its color")
+    fire("UNIT_COMBAT", "player", "WOUND", "CRUSHING", 60, 1)
+    assert(isColor(newestOf(inc), C.inCrit), "a crushing blow too")
+    fire("UNIT_COMBAT", "player", "WOUND", "CRITICAL", Secret(61), 4)
+    assert(isColor(newestOf(inc), C.inCrit), "a hidden fire crit, over the school's color")
+    fire("UNIT_COMBAT", "player", "WOUND", "", 62, 1)
+    assert(isColor(newestOf(inc), C.inDamage), "a plain hit keeps its color")
+    BT.db.minCrit = 100
+    fire("UNIT_COMBAT", "player", "WOUND", "CRITICAL", 63, 1)
+    assert(isColor(newestOf(inc), C.inDamage), "below Smallest crit: usual color")
+    BT.db.minCrit = 0
+    BT.db.inCritColor = false
+    BT.db.healNames, BT.db.healIcons = namesWere, iconsWere
+    STATE.who.target = nil
+    clear()
 end)()
 
 assertClean("by the end")

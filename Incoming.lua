@@ -577,7 +577,8 @@ function BT:ShowCombat(info)
                 local color, school = self:IncomingSchool(info.unit, nil, name)
                 local text = "-" .. Commas(info.amount) .. (school or "") .. SpellAfter(icon, name)
                     .. Partials(info, not db.inBlocked)
-                self:Emit(self:Area("InDamage"), text, color or C.inDamage,
+                self:Emit(self:Area("InDamage"), text,
+                    self:CritColor("in", color or C.inDamage, info.crit or info.crushing, info.amount),
                     { crit = info.crit or info.crushing, amount = info.amount })
             end
             return true
@@ -613,7 +614,7 @@ function BT:ShowCombat(info)
         local over = (db.healOver and info.overheal) and (" |cffb0b0b0(" .. L["%s over"]:format(Commas(info.overheal)) .. ")|r") or ""
         local nothing = info.amount == 0 and info.overheal   -- all of it was overhealing
         local rule = (mine or pet) and self:SpellRule(info.spell) or nil
-        local healColor = rule and rule.color or C.heal
+        local healColor = self:CritColor("heal", rule and rule.color or C.heal, info.crit, info.amount)
         if info.toMe then
             if mine then
                 self:NoteSelfHeal(info.amount, info.overheal)
@@ -1085,7 +1086,7 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
             -- Partly blocked: the game says so (BLOCK_REDUCED) but not by how much
             local note = (flag == "BLOCK_REDUCED" and db.inBlocked) and " |cffb0b0b0(" .. BT:HitNote("blocked") .. ")|r" or ""
             local color, word = self:IncomingSchool(nil, school)
-            color, word = color or C.inDamage, word or ""
+            color, word = self:CritColor("in", color or C.inDamage, crit, n), word or ""
             if secret then
                 -- A shield, a block or a resist that took it all: the game's amount is a hidden 0
                 -- (the game's own text checks for 0 first, so the flag means nothing got
@@ -1138,6 +1139,7 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
             elseif not BT.db.inHeals or not BT.db.inOtherHeals then
                 return   -- (its number is often hidden, so "Hide heals below" can't catch it)
             end
+            color = BT:CritColor("heal", color, crit, n)
             if secret then
                 BT:Emit(BT:HealArea("incoming"), "+", color, { crit = crit, secret = amount, after = after })
             elseif n and n > 0 and BT:HealShown(n) then

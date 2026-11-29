@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.52.0
+
+- **Crits can go anywhere.** New on the Motion tab, in the new **Crits** card: turn on **Crits in their own box**. Then turn on "Move the text areas" (General tab) and each area shows a small crit box ("Outgoing crits", "Incoming crits"...). Drag it wherever you want that area's crits to hold, even onto your unit frame, or click it and nudge it with the arrow keys (Shift moves 10). Moving an area takes its crit box along, and Reset positions puts them back. It's off by default, so nothing moves until you turn it on. (GitHub #51, thanks to nedempst.)
+- **Crit size goes from 50% to 400%.** The **Crit size** slider (now on the Motion tab, in the Crits card) can make crits smaller than your other lines, or much bigger than before. "Smallest crit" moved up beside Text size on the Text tab.
+- **Crit colors for heals and crits on you.** The Colors tab has a new **Crit colors** card. Each row is a switch with its color right next to it: **Your crits** (the one from 1.50.0), **Crit heals** (yours and the ones you get) and **Crits on you** (crushing blows too). Click a color box to pick its color. All three are off by default. "Show sample text" now follows these switches too.
+
 ## 1.51.1
 
 - **The kill sound and "Killing blow!" work again when you play alone.** They went by the game's "You killed" combat line, and the game doesn't send it to addons, so they never came. Now BattleText sees the kill itself: a mob you've been hitting that dies right after a hit. This needs enemy nameplates on, or the mob as your target. In a group the game doesn't say whose hit landed the kill, so there it still only works when the game shows that line.

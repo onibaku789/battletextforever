@@ -2839,7 +2839,7 @@ function BT:ShowUnitHit(h, what, spell, area)
     elseif h.kind == "heal" then
         if not db.outHeals then return "heals are turned off" end
         local who = self:HealedName(h.unit)
-        local healColor = rule and rule.color or C.heal
+        local healColor = self:CritColor("heal", rule and rule.color or C.heal, h.crit, h.n)
         if h.secret then
             self:Emit(self:HealArea("outgoing"), pre .. "+", healColor, { crit = h.crit, secret = h.amount, after = post .. who })
         else

@@ -228,7 +228,7 @@ end
 
 -- The range of every number setting (the options' sliders use the same ones)
 BT.RANGES = {
-    fontSize = { 10, 40 }, critScale = { 100, 250 }, scrollTime = { 1, 6 }, height = { 100, 500 },
+    fontSize = { 10, 40 }, critScale = { 50, 400 }, scrollTime = { 1, 6 }, height = { 100, 500 },
     tickMerge = { 0, 3 }, minDamage = { 0, 500 }, minHeal = { 0, 500 }, minCrit = { 0, 1000 },
     lowManaAt = { 10, 60 }, soundVolume = { 10, 100 }, lootQuality = { 0, 4 }, plateX = { -150, 150 }, plateY = { -60, 150 },
 }
@@ -308,6 +308,14 @@ function BT:ReadSettings(text)
                             y = Clamp(math.floor(pos.y + 0.5), { -2000, 2000 }) }
                     end
                 end
+            elseif k == "critSpots" then
+                took = {}
+                for name, pos in pairs(type(v) == "table" and v or {}) do
+                    if DEFAULTS.areas[name] and type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number" then
+                        took[name] = { x = Clamp(math.floor(pos.x + 0.5), { -2000, 2000 }),
+                            y = Clamp(math.floor(pos.y + 0.5), { -2000, 2000 }) }
+                    end
+                end
             elseif type(v) == "number" then
                 local range = self.RANGES[k]
                 took = range and Clamp(v, range) or v
@@ -336,6 +344,8 @@ function BT:TakeSettings(t, positionsToo)
             if positionsToo then
                 for name, pos in pairs(v) do db.areas[name].x, db.areas[name].y = pos.x, pos.y end
             end
+        elseif k == "critSpots" then
+            if positionsToo then db.critSpots = v end
         else
             db[k] = v
         end
@@ -527,7 +537,7 @@ function BT:Test()
         function() self:Notify(L["Killing blow!"], C.combat, { crit = true }) end,
     }
     -- Shown even while BattleText is turned off, and whatever is ticked in the options
-    local LOOKS = { sticky = true, outCurved = true, inCurved = true, outScrollUp = true, inScrollUp = true,
+    local LOOKS = { sticky = true, critBox = true, critColor = true, healCritColor = true, inCritColor = true, outCurved = true, inCurved = true, outScrollUp = true, inScrollUp = true,
         healScrollUp = true, nScrollUp = true, healArea = true, healOver = true, merge = true,
         shortNumbers = true, healWho = true, sizeByHit = true, outSwings = true, iconZoom = true,
         outIcons = true, outNames = true, inIcons = true, inNames = true, healIcons = true, healNames = true, nIcons = true }

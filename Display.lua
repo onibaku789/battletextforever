@@ -166,6 +166,7 @@ function BT:BuildAreas()
         mover:Hide()
         a.mover = mover
         self.areas[key] = a
+        self:BuildCritBox(a)
     end
     self:ApplyAreas()
 
@@ -183,6 +184,68 @@ function BT:BuildAreas()
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", function() BT:Animate(GetTime()) end)
     self.driver = driver
+end
+
+-- "Crits in their own box" (1.52.0): each area has a small box of its own for its crits, shown
+-- while the areas are unlocked, to drag (or nudge with the arrow keys) anywhere. Crits that
+-- stay in place hold there. Its place is kept from the area's top middle (db.critSpots), so
+-- moving the area takes its crit box with it.
+local CRIT_BOX_H = 40
+function BT:BuildCritBox(a)
+    local box = CreateFrame("Frame", nil, a)
+    box:SetSize(self:AreaWidth(a), CRIT_BOX_H)
+    box:SetFrameLevel(a.mover:GetFrameLevel() + 5)
+    T.Panel(box, 0.6)
+    box.header = CreateFrame("Frame", nil, box)
+    box.header:SetPoint("TOPLEFT")
+    box.header:SetPoint("TOPRIGHT")
+    box.header:SetHeight(18)
+    T.HeaderStrip(box.header, L["%s crits"]:format(a.def.title))
+    box:EnableMouse(true)
+    box:RegisterForDrag("LeftButton")
+    box:SetMovable(true)
+    box:SetClampedToScreen(true)
+    box:SetScript("OnDragStart", function() box:StartMoving() end)
+    box:SetScript("OnDragStop", function()
+        box:StopMovingOrSizing()
+        BT:SaveCritSpot(box)
+    end)
+    box.selected = T.Border(box, T.C.gold)
+    for _, edge in ipairs(box.selected) do edge:Hide() end
+    box:SetScript("OnMouseDown", function() BT:SelectArea(box) end)
+    box:Hide()
+    box.mover = box            -- (SelectArea shows a picked box's gold edge on its mover)
+    box.key, box.area, box.isCrit = a.key, a, true
+    a.critBox = box
+end
+
+-- Where an area's crits hold: x, y from the area's top middle (y up). Until one is dragged:
+-- where they held before 1.52.0, mid-height in a side area, just above a center one.
+function BT:CritSpot(a)
+    local spot = type(self.db.critSpots) == "table" and self.db.critSpots[a.key]
+    if type(spot) == "table" and type(spot.x) == "number" and type(spot.y) == "number" then
+        return spot.x, spot.y
+    end
+    if a.def.dir == 0 then return 0, 30 end
+    return 0, -math.floor(self:AreaHeight(a) / 2)
+end
+
+function BT:PlaceCritBox(box)
+    local x, y = self:CritSpot(box.area)
+    box:ClearAllPoints()
+    box:SetPoint("CENTER", box.area, "TOP", x, y)
+end
+
+function BT:SaveCritSpot(box)
+    local cx, cy = box:GetCenter()
+    local ax = box.area:GetCenter()
+    local top = box.area:GetTop()
+    cx, cy, ax, top = Num(cx), Num(cy), Num(ax), Num(top)
+    if cx and cy and ax and top then
+        if type(self.db.critSpots) ~= "table" then self.db.critSpots = {} end
+        self.db.critSpots[box.key] = { x = math.floor(cx - ax + 0.5), y = math.floor(cy - top + 0.5) }
+    end
+    self:PlaceCritBox(box)
 end
 
 -- An area's own setting: "Size" or "Alpha" (db.outSize, db.healAlpha...)
@@ -256,6 +319,13 @@ function BT:ApplyAreas()
         a:ClearAllPoints()
         a:SetPoint("CENTER", UIParent, "CENTER", pos.x, pos.y)
         a.mover:SetShown(not self.db.locked)
+        if a.critBox then
+            a.critBox:SetSize(self:AreaWidth(a), CRIT_BOX_H)
+            self:PlaceCritBox(a.critBox)
+            local show = not self.db.locked and self.db.critBox and self.db.sticky and self:AreaUsed(key)
+            a.critBox:SetShown(show and true or false)
+            if not show and self.selectedArea == a.critBox then self:SelectArea(nil) end
+        end
     end
     if self.db.locked and self.selectedArea then self:SelectArea(nil) end
     if self.manaSign then self:CheckLowMana() end   -- (the line, the area or the switch may have changed)
@@ -296,6 +366,13 @@ function BT:NudgeKey(f, key)
     if f.SetPropagateKeyboardInput and not InCombatLockdown() then pcall(f.SetPropagateKeyboardInput, f, not use) end
     if not use then return end
     local step = (IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1
+    if a.isCrit then
+        local x, y = self:CritSpot(a.area)
+        if type(self.db.critSpots) ~= "table" then self.db.critSpots = {} end
+        self.db.critSpots[a.key] = { x = x + d[1] * step, y = y + d[2] * step }
+        self:PlaceCritBox(a)
+        return
+    end
     local pos = self.db.areas[a.key]
     pos.x, pos.y = pos.x + d[1] * step, pos.y + d[2] * step
     a:ClearAllPoints()
@@ -317,6 +394,7 @@ function BT:ResetPositions()
     for key, pos in pairs(DEFAULTS.areas) do
         self.db.areas[key].x, self.db.areas[key].y = pos.x, pos.y
     end
+    self.db.critSpots = {}
     self:ApplyAreas()
 end
 
@@ -475,12 +553,15 @@ function BT:BigCrit(crit, n)
     return not (least > 0 and read ~= nil and read < least)
 end
 
--- The color of a hit of yours: a crit that stands out takes the crit color when
--- "Crits in their own color" is on (over the school's color and the Spells tab's)
-function BT:OutCritColor(color, crit, n)
-    if self.db.critColor and self:BigCrit(crit, n) then return self.TEXT_COLORS.crit end
+-- A crit's color: its own when its switch on the Colors tab is on (Crit colors card). kind:
+-- "out" your hits, "heal" heals (yours and on you), "in" hits on you
+local CRIT_COLORS = { out = { "critColor", "crit" }, heal = { "healCritColor", "healCrit" }, ["in"] = { "inCritColor", "inCrit" } }
+function BT:CritColor(kind, color, crit, n)
+    local c = CRIT_COLORS[kind]
+    if c and self.db[c[1]] and self:BigCrit(crit, n) then return self.TEXT_COLORS[c[2]] end
     return color
 end
+function BT:OutCritColor(color, crit, n) return self:CritColor("out", color, crit, n) end
 
 -- Whether a heal of n is big enough to show (a hidden amount always is)
 function BT:HealShown(n)
@@ -705,8 +786,12 @@ function BT:Emit(areaKey, text, color, opts)
     -- grows from it toward your character. Lines lined up on the far edge (Right on Outgoing,
     -- Left on Incoming) would send a flipped crit out of the box and off the screen, so there
     -- it lines up with them instead.)
-    o.besideLines = o.sticky and a.def.dir ~= 0 and o.inward == a.def.dir or false
-    if o.besideLines then
+    -- (in its crit box: the middle of the box, whatever side the lines are on)
+    o.inBox = o.sticky and self.db.critBox and true or false
+    o.besideLines = o.sticky and not o.inBox and a.def.dir ~= 0 and o.inward == a.def.dir or false
+    if o.inBox then
+        anchor, o.edgeX = "CENTER", 0
+    elseif o.besideLines then
         anchor = (justify == "LEFT" and "RIGHT") or (justify == "RIGHT" and "LEFT") or "CENTER"
     end
     if o.anchor ~= anchor then
@@ -834,8 +919,7 @@ function BT:FreeSpot(a, o, now)
                 taken[#taken + 1] = { LineBox(other, other.px, other.py) }
             elseif other.sticky then
                 -- (a crit that holds, where Animate puts it; it doesn't drift, so a little room below it)
-                local x, y = 0, other.size + other.slot * (other.size + 4)
-                if a.def.dir ~= 0 then x, y = -a.def.dir * 14, -h / 2 + other.slot * (other.size + 4) end
+                local x, y = BT:HeldSpot(a, other, h)
                 local l, r, t, b = LineBox(other, x, y)
                 taken[#taken + 1] = { l, r, t, b - 20 }
             end
@@ -889,6 +973,19 @@ function BT:FreeSpot(a, o, now)
     return o.px, o.py
 end
 
+-- Where a crit that holds sits (x, y from the area's top middle): in its crit box, the lowest
+-- in the box's middle and the next ones above it; else above a center area, or mid-height in
+-- a side one, beside the scrolling lines when they start on the edge nearest the middle.
+function BT:HeldSpot(a, o, h)
+    local up = o.slot * (o.size + 4)
+    if o.inBox then
+        local x, y = self:CritSpot(a)
+        return x, y + up
+    end
+    if a.def.dir == 0 then return 0, o.size + up end          -- above the notifications
+    return o.besideLines and -a.def.dir * 14 or 0, -h / 2 + up
+end
+
 -- Moves every line to where it belongs at time `now`
 function BT:Animate(now)
     if not self.areas then return end
@@ -916,12 +1013,7 @@ function BT:Animate(now)
                     x, y = o.px + (self.db.plateX or 0), o.py + (self.db.plateY or 0) + PLATE_DRIFT * p
                     if p > 0.6 then alpha = (1 - p) / 0.4 end
                 elseif o.sticky then
-                    if a.def.dir == 0 then
-                        y = o.size + o.slot * (o.size + 4)        -- above the notifications
-                    else
-                        if o.besideLines then x = -a.def.dir * 14 end   -- beside the scrolling lines
-                        y = -h / 2 + o.slot * (o.size + 4)
-                    end
+                    x, y = self:HeldSpot(a, o, h)
                     if t < 0.15 then scale = 1 + 0.7 * (1 - t / 0.15) end
                     if t > o.duration - 0.4 then alpha = (o.duration - t) / 0.4 end
                 elseif o.style == "pop" then

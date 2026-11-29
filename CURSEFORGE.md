@@ -10,7 +10,7 @@ Your hits scroll on one side, the damage you take on the other, heals under your
 
 ## Features
 
-- **Your hits**, tinted by school, with the spell's name and icon. Crits are bigger, and rapid hits of one spell add up ("Swipe 135 (x3)").
+- **Your hits**, tinted by school, with the spell's name and icon. Crits are bigger (and can sit in their own box, anywhere you like), and rapid hits of one spell add up ("Swipe 135 (x3)").
 - **Damage you take** and the attacks you dodge, parry, block or resist, in their own area. Magic hits show their school ("-120 Shadow" in purple), so you know when to pop a Shadow Ward or a resistance potion.
 - **Heals** you get and heals you do, under your character.
 - **Notifications**: combat, experience, reputation, honor, loot, money, skill ups, seals, (if you want) buffs, and a "Stealthed" sign while you're in stealth or prowling.

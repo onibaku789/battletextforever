@@ -40,7 +40,9 @@ BT.TEXT_COLORS = {
     dispel    = { 0.60, 1.00, 0.85 },
     lowHealth = { 1.00, 0.20, 0.20 },
     lowMana   = { 0.35, 0.60, 1.00 },
-    crit      = { 1.00, 0.35, 0.10 },   -- your crits, with "Crits in their own color" (db.critColor)
+    crit      = { 1.00, 0.35, 0.10 },   -- your crits, with "Your crits" on (db.critColor)
+    healCrit  = { 0.85, 1.00, 0.30 },   -- crit heals, with "Crit heals" on (db.healCritColor)
+    inCrit    = { 1.00, 0.20, 0.60 },   -- crits on you, with "Crits on you" on (db.inCritColor)
 }
 -- What they start as; db.colors holds the ones you've changed (ApplyColors)
 BT.DEFAULT_COLORS = {}
@@ -92,8 +94,11 @@ local DEFAULTS = {
     outline = "OUTLINE",      -- the outline round normal lines (one of BT.OUTLINES)
     critOutline = "OUTLINE",  -- and round crits
     critColor = false,        -- your crits in their own color (TEXT_COLORS.crit), not their usual one
+    healCritColor = false,    -- crit heals (yours and on you) in theirs (TEXT_COLORS.healCrit)
+    inCritColor = false,      -- crits (and crushing blows) on you in theirs (TEXT_COLORS.inCrit)
     critFont = "",            -- crits' own font (one of BT.FONTS' names); "": the same as other lines
     sticky = true,            -- crits pop and hold in place
+    critBox = false,          -- crits that hold go to each area's own crit box (critSpots), not the area's middle
     popApart = false,         -- Pop lines that would land on one another move to the nearest free spot
     iconZoom = false,         -- crop icons' edges so their art fills the square
     sizeByHit = false,        -- a big hit shows bigger than the hits before it, a small one smaller
@@ -175,6 +180,7 @@ local DEFAULTS = {
         notify = { x = 0, y = 170 },
         heal = { x = 0, y = -190 },
     },
+    critSpots = {},   -- [area key] = { x =, y = }: a crit box's middle, from its area's top middle (none: the usual spot)
 }
 BT.DEFAULTS = DEFAULTS
 

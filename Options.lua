@@ -435,11 +435,13 @@ local function BuildText(p, refs)
     refs.critOutlineDropdown = Dropdown(card, dropX, -120, 220, outlineKeys, outlineName, "critOutline",
         function(flags) BT:SetOutline("critOutline", flags) end, L["Crits: %s"]:format(outlineTip))
 
-    local size = Card(p, L["Size"], 0, -164, PAGE_W, 190)
+    local size = Card(p, L["Size"], 0, -164, PAGE_W, 164)
     Slider(size, L["Text size"], 12, -30, "fontSize",
         { tip = L["The size of normal lines. Each area can make its own bigger or smaller (Appearance, on its tab)."] })
-    Slider(size, L["Crit size"], COL2, -30, "critScale", { suffix = "%", step = 10,
-        tip = L["Crits, as a percent of the text size."] })
+    Slider(size, L["Smallest crit"], COL2, -30, "minCrit", { step = 10, zero = L["Off"],
+        tip = L["A crit for less than this shows as a normal line: normal size, no crit outline, it doesn't hold "
+            .. "in place and it plays no crit sound, so only the big ones stand out. A number the game hides "
+            .. "still shows as a crit. Off: every crit stands out."] })
     Setting(size, L["Short numbers"], 12, -82, "shortNumbers",
         L["Big numbers in short: 12,345 shows as 12.3k, 1,234,567 as 1.2m. Below 10,000 they stay as they are."])
     Setting(size, L["Size by hit"], COL2, -82, "sizeByHit",
@@ -447,20 +449,17 @@ local function BuildText(p, refs)
         .. "a smaller one smaller (down to three quarters). A number the game hides keeps the usual size."])
     Setting(size, L["Icon zoom"], 12, -108, "iconZoom",
         L["Crops the thin border round spell and item icons, so the picture fills its square and looks bigger."])
-    Slider(size, L["Smallest crit"], 12, -134, "minCrit", { step = 10, zero = L["Off"],
-        tip = L["A crit for less than this shows as a normal line: normal size, no crit outline, it doesn't hold "
-            .. "in place and it plays no crit sound, so only the big ones stand out. A number the game hides "
-            .. "still shows as a crit. Off: every crit stands out."] })
+    CardNote(size, L["Crit size and where crits show are on the Motion tab."], -136)
 end
 
 local function BuildMotion(p)
     local card = Card(p, L["Motion"], 0, 0, PAGE_W, 196)
-    Setting(card, L["Crits stay in place"], 12, -30, "sticky",
-        L["Critical hits jump out and stay in place for a moment instead of moving with the rest, "
-        .. "whatever the area's movement."])
-    Setting(card, L["Add up rapid hits"], COL2, -30, "merge",
+    Setting(card, L["Add up rapid hits"], 12, -30, "merge",
         L["Hits from the same spell that land together are shown as one line, like \"Swipe 150 (x3)\". When the game "
             .. "hides the amounts, the line shows the latest hit and how many landed, like \"Swipe 50 (3 hits)\"."])
+    Setting(card, L["Keep Pop numbers apart"], COL2, -30, "popApart",
+        L["With Pop movement, a number that would land on top of one still showing moves to the nearest "
+        .. "free spot instead, so every number stays readable."])
     Slider(card, L["Time on screen"], 12, -64, "scrollTime", { suffix = L[" sec"], step = 0.5, fmt = "%.1f",
         tip = L["How long a line takes to cross its area. Notifications move a little faster, and Pop lines "
             .. "stay a little over half as long."] })
@@ -471,11 +470,21 @@ local function BuildMotion(p)
         fmt = "%.1f", zero = L["Off"], enabledIf = function() return BT.db.merge end,
         tip = L["Ticks of your bleeds and DoTs, and the hits of an area spell, keep adding up on one line for this "
             .. "long. Off: as quickly as other hits. Needs Add up rapid hits."] })
-    Setting(card, L["Keep Pop numbers apart"], COL2, -120, "popApart",
-        L["With Pop movement, a number that would land on top of one still showing moves to the nearest "
-        .. "free spot instead, so every number stays readable."])
     CardNote(card, L["How each area's lines move (Scroll, Pop, Fountain or Horizontal), which way, and whether they "
         .. "curve, is under Appearance on that area's own tab."], -156)
+
+    local crits = Card(p, L["Crits"], 0, -206, PAGE_W, 150)
+    Setting(crits, L["Crits stay in place"], 12, -30, "sticky",
+        L["Critical hits jump out and stay in place for a moment instead of moving with the rest, "
+        .. "whatever the area's movement."])
+    Setting(crits, L["Crits in their own box"], COL2, -30, "critBox",
+        L["Each area's crits hold in a box of their own that you can put anywhere. Turn on \"Move the text areas\" "
+        .. "(General) and drag that area's crit box, or click it and use the arrow keys. Moving an area takes "
+        .. "its crit box along. Needs Crits stay in place."], function() return BT.db.sticky end)
+    Slider(crits, L["Crit size"], 12, -64, "critScale", { suffix = "%", step = 10,
+        tip = L["Crits, as a percent of the text size."] })
+    CardNote(crits, L["With \"Move the text areas\" on, each area's crit box shows where its crits hold: drag it "
+        .. "anywhere. Reset positions puts them back."], -112)
 end
 
 local function BuildOutgoing(p)
@@ -696,7 +705,7 @@ local function BuildLayout(p, refs)
                 .. "that mob has none on screen. They take Outgoing's size and opacity."]
         end
         refs.routeDropdowns[r.key] = Dropdown(card, 200, y, 220, r.plates and plateKeys or areaKeys,
-            function(k) return areaNames[k] or k end, key, function(k) BT.db[key] = k end, tip)
+            function(k) return areaNames[k] or k end, key, function(k) BT.db[key] = k BT:ApplyAreas() end, tip)
     end
     CardNote(card, L["Areas are named for where they start; move them anywhere with \"Move the text areas\" "
         .. "(General tab). Each area keeps its own size, opacity, movement and alignment."], -40 - #BT.ROUTES * ROW)
@@ -712,19 +721,36 @@ local function BuildLayout(p, refs)
 end
 
 local function BuildColors(p)
-    -- (one more row under the list: your crits in a color of their own, GitHub #56)
-    local rows = math.ceil(#BT.COLOR_CHOICES / 2) + 1
-    local card = Card(p, L["Colors"], 0, 0, PAGE_W, 40 + rows * 26 + 66)
+    local rows = math.ceil(#BT.COLOR_CHOICES / 2)
+    local colorsH = 40 + rows * 26 + 26
+    local card = Card(p, L["Colors"], 0, 0, PAGE_W, colorsH)
     for i, choice in ipairs(BT.COLOR_CHOICES) do
         local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
         Swatch(card, choice[2], col == 0 and 12 or COL2, -30 - row * 26, choice[1])
     end
-    Setting(card, L["Crits in their own color"], 12, -30 - (rows - 1) * 26 + 2, "critColor",
-        L["Your crits (melee, abilities and spells) show in the color beside, not their usual one. "
-            .. "Your pet's crits, heals and crits below \"Smallest crit\" (Text tab) keep theirs."])
-    Swatch(card, L["Crit color"], COL2, -30 - (rows - 1) * 26, "crit")
-    local reset = FlatButton(card, L["Reset colors"], 120)
-    reset:SetPoint("TOPLEFT", 12, -36 - rows * 26)
+    CardNote(card, L["Spells that do Holy, Fire, Nature, Frost, Shadow or Arcane damage keep their school's color."],
+        -34 - rows * 26)
+
+    -- Crits in colors of their own (GitHub #56; heals and crits on you since 1.52.0): a switch,
+    -- its name and right after it the color it turns on, so the two read as one
+    local crits = Card(p, L["Crit colors"], 0, -colorsH - 10, PAGE_W, 92)
+    local list = {
+        { "critColor", "crit", L["Your crits"], L["Your crits (melee, abilities and spells) show in this color, "
+            .. "over their school's color and the Spells tab's. Your pet's crits keep theirs."] },
+        { "healCritColor", "healCrit", L["Crit heals"], L["Crit heals, yours and the ones you get, show in this color."] },
+        { "inCritColor", "inCrit", L["Crits on you"], L["Crits and crushing blows on you show in this color, over their "
+            .. "school's color."] },
+    }
+    for i, c in ipairs(list) do
+        local x, y = (i % 2 == 1) and 12 or COL2, -30 - math.floor((i - 1) / 2) * 26
+        local tip = c[4] .. " " .. L["Off: their usual color. Crits below \"Smallest crit\" (Text tab) always keep it."]
+        local sw = Setting(crits, c[3], x, y + 2, c[1], tip)
+        local at = AfterLabel(sw, x, 0, x + 240, 0)
+        local b = Swatch(crits, "", at, y, c[2])
+        T.Tooltip(b, c[3], L["Click to pick a color. It shows while the switch beside it is on."])
+    end
+    local reset = FlatButton(crits, L["Reset colors"], 120)
+    reset:SetPoint("TOPLEFT", COL2, -54)
     reset:SetScript("OnClick", function()
         BT:Confirm(L["Put every text color back to how it started?"], L["Reset colors"], function()
             wipe(BT.db.colors)
@@ -732,8 +758,7 @@ local function BuildColors(p)
             BT:RefreshConfig()
         end)
     end)
-    CardNote(card, L["Spells that do Holy, Fire, Nature, Frost, Shadow or Arcane damage keep their school's color."],
-        -72 - rows * 26)
+    T.Tooltip(reset, nil, L["Every color on this tab back to how it started."])
 end
 
 -- Spells you hide, recolor or give an icon: type a name and Add; each one on the list has its icon
