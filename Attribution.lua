@@ -3071,7 +3071,6 @@ function BT:OnCombatLogMessage(message, _, _, _, order)
     -- Old lines replayed when the Combat Log window refills aren't news
     local oldest = Enum and Enum.CombatLogMessageOrder and Enum.CombatLogMessageOrder.Oldest
     if oldest ~= nil and not IsSecret(order) and order == oldest then return end
-    -- Any fresh line proves flow; replayed history does not.
     self.dryActs, self.dryFrom = 0, nil
     self.startRequested = nil   -- a fresh line confirms the attempt
     if not self.started then
