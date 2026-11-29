@@ -655,7 +655,10 @@ function BT:ShowCombat(info)
                 local fight = self:NoteSelfHeal(info.amount, info.overheal)
                 self:CountFight("heal", info.amount, fight)
                 self:CountSpell(info.spell or L["Unnamed heal"], info.amount, info.crit, true, spellIcon, fight)
-            elseif not pet then
+            elseif pet then
+                if self:LogDelivers("heal") then self:NoteSelfHeal(info.amount, info.overheal) end
+            else
+                self:NoteSelfHeal(info.amount, info.overheal)
                 self:NoteLogIncoming("heal")   -- (your pet's heal on you comes with "My actions" + Pet)
             end
             if nothing or not self:HealShown(info.amount) or (rule and rule.hide) then return true end
@@ -729,15 +732,55 @@ function BT:NoteSelfHeal(amount, overheal)
     local now = GetTime()
     while list[1] and now - list[1].time > 0.6 do table.remove(list, 1) end
     local heal = { time = now, amount = Num(amount), total = (Num(amount) or 0) + (Num(overheal) or 0) }
-    list[#list + 1] = heal
+    local matched, coveredAt
     for _, event in ipairs(self.pendingSelfHeals or {}) do
         if not event.logged and (event.amount == nil or heal.amount == nil
             or event.amount == heal.amount or event.amount == heal.total) then
-            event.logged, heal.event = heal, event
-            return event.fight
+            matched = event
+            break
         end
     end
+    local covered = self.coveredHeals
+    if covered then
+        while covered[1] and now - covered[1].time > 0.6 do table.remove(covered, 1) end
+        for i, event in ipairs(covered) do
+            if (not matched or event.serial < matched.serial)
+                and (event.amount == nil or heal.amount == nil
+                    or event.amount == heal.amount or event.amount == heal.total) then
+                matched, coveredAt = event, i
+                break
+            end
+        end
+    end
+    if matched then
+        if coveredAt then
+            table.remove(covered, coveredAt)
+        else
+            matched.logged, heal.event = heal, matched
+            list[#list + 1] = heal
+        end
+        return matched.fight
+    end
+    list[#list + 1] = heal
     return self.fight or false
+end
+
+function BT:NewHealEvent(n, fight)
+    if fight == nil then fight = self.fight or false end
+    self.healEventNumber = (self.healEventNumber or 0) + 1
+    return { time = GetTime(), amount = n, fight = fight, serial = self.healEventNumber }
+end
+
+function BT:NoteCoveredHeal(n, fight)
+    if self:TakeSelfHeal(n) then return end
+    local event = self:NewHealEvent(n, fight)
+    self.coveredHeals = self.coveredHeals or {}
+    self.coveredHeals[#self.coveredHeals + 1] = event
+    self:AfterFightEvent(event.fight, 0.6, function()
+        for i, covered in ipairs(BT.coveredHeals or {}) do
+            if covered == event then table.remove(BT.coveredHeals, i) break end
+        end
+    end)
 end
 
 function BT:TakeSelfHeal(n, event)
@@ -1167,9 +1210,12 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
     elseif action == "HEAL" then
         local at, fight = GetTime(), self.fight or false
         self:GraveHealLanded(at, Num(school))   -- (Touch of the Grave's hit on the mob comes with it)
-        if self:LogCovers("heal") then return end
+        if self:LogCovers("heal") then
+            self:NoteCoveredHeal(n, fight)
+            return
+        end
         if self:TakeSelfHeal(n) then return end
-        local event = { time = at, amount = n, fight = fight }
+        local event = self:NewHealEvent(n, fight)
         self.pendingSelfHeals = self.pendingSelfHeals or {}
         self.pendingSelfHeals[#self.pendingSelfHeals + 1] = event
         -- Your own heals on yourself also come from the combat log, with the

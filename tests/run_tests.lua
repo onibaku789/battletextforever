@@ -10653,7 +10653,7 @@ end)()
 step("deferred hits and readable heals retain their original fight")
 ;(function()
     clear()
-    local keys = { "fight", "lastFight", "fightNumber", "selfHeals", "pendingSelfHeals", "coveredHeals", "fromLog", "fromLogAt", "healCast", "selfHots", "selfAreas", "vigil", "graveWait", "graveHeal", "graveHit", "seq", "flushing", "hiddenSeen", "credits", "readLines", "actTimes", "dryActs", "dryFrom", "started", "startRequested", "actedInFight", "partHeld", "sealWait", "flying", "hands", "swings", "swungAt", "meleeAt", "rangedCastAt", "wandCastAt", "struck", "spellStruck", "recentBlows", "dots", "thrown", "hawks", "unnamed", "fought", "killWatch" }
+    local keys = { "fight", "lastFight", "fightNumber", "selfHeals", "pendingSelfHeals", "coveredHeals", "healEventNumber", "fromLog", "fromLogAt", "healCast", "selfHots", "selfAreas", "vigil", "graveWait", "graveHeal", "graveHit", "seq", "flushing", "hiddenSeen", "credits", "readLines", "actTimes", "dryActs", "dryFrom", "started", "startRequested", "actedInFight", "partHeld", "sealWait", "flying", "hands", "swings", "swungAt", "meleeAt", "rangedCastAt", "wandCastAt", "struck", "spellStruck", "recentBlows", "dots", "thrown", "hawks", "unnamed", "fought", "killWatch" }
     local saved = {}
     for _, key in ipairs(keys) do saved[key], BT[key] = BT[key], nil end
     local hadCombat, hadClass, hadGroup, hadPet = COMBAT, STATE.class, STATE.group, STATE.pet
@@ -10733,7 +10733,7 @@ step("deferred hits and readable heals retain their original fight")
     local function fresh()
         if COMBAT then stop() end
         Advance(1)
-        BT.selfHeals, BT.pendingSelfHeals, BT.fromLog, BT.fromLogAt = nil, nil, nil, nil
+        BT.selfHeals, BT.pendingSelfHeals, BT.coveredHeals, BT.fromLog, BT.fromLogAt = nil, nil, nil, nil, nil
         BT.healCast = nil
     end
     local function logged(n, name, over)
@@ -10833,6 +10833,93 @@ step("deferred hits and readable heals retain their original fight")
     logged(170)
     Advance(0.3)
     assertEq(hidden.heal, 170, "a readable confirmation can supply a hidden pending amount")
+
+    local function coverage(n)
+        BT:ShowCombat({kind="heal", amount=n, toMe=true, srcGUID="Player-other", spell="Other Heal"})
+        BT:OnUnitCombat("player", "HEAL", "", n, 8)
+    end
+    local function coveredBoundary(nextFight, idle, secret)
+        fresh()
+        local first = not idle and start() or nil
+        coverage(200)
+        heal(secret and Secret(180) or 180)
+        if first then stop() end
+        Advance(0.05)
+        local second = nextFight and start() or nil
+        logged(180)
+        Advance(0.7)
+        if first then
+            assertEq(first.heal, 180, "a covered unit event retains its originating fight")
+            assertEq(BT.lastFight, first, "covered confirmation is counted before finalizing")
+            assertEq(first.pending, 0, "covered confirmation releases its retained fight")
+        end
+        if second then
+            assertEq(second.heal, 0, "covered confirmation never migrates into the next fight")
+            stop()
+        end
+    end
+    coveredBoundary(false, false, false)
+    coveredBoundary(true, false, false)
+    coveredBoundary(true, true, false)
+    coveredBoundary(true, false, true)
+
+    fresh()
+    local expired = start()
+    BT:CountFight("damage", 15)
+    coverage(200)
+    BT:OnUnitCombat("player", "HEAL", "", 181, 8)
+    stop()
+    assertEq(expired.pending, 1, "an unmatched covered event retains the closing fight")
+    Advance(0.7)
+    assertEq(expired.pending, 0, "an unmatched covered event expires and releases the fight")
+    assertEq(expired.finished, true, "missing readable confirmation cannot hang finalization")
+    assertEq(BT.lastFight, expired, "the existing damage summary is published after expiry")
+    assertEq(expired.heal, 0, "coverage expiry does not invent own healing")
+    assertEq(#BT.coveredHeals, 0, "expired covered events are removed")
+
+    fresh()
+    local coveredFirst = start()
+    coverage(200)
+    heal(180)
+    BT:OnUnitCombat("player", "HEAL", "", 111, 8)
+    stop()
+    local pendingSecond = start()
+    heal(180)
+    logged(180, "Covered Heal")
+    logged(180, "Pending Heal")
+    Advance(0.7)
+    assertEq(coveredFirst.heal, 180, "equal covered and pending events match in arrival order")
+    assertEq(pendingSecond.heal, 180, "same-frame ownership uses event order across combat boundaries")
+    assertEq(coveredFirst.spells["heal:Covered Heal"].total, 180, "the covered event retains its own name")
+    assertEq(pendingSecond.spells["heal:Pending Heal"].total, 180, "the pending event retains its own name")
+    stop()
+
+    fresh()
+    local otherFight = start()
+    coverage(180)
+    stop()
+    local ownFight = start()
+    heal(180)
+    logged(180)
+    Advance(0.7)
+    assertEq(otherFight.heal, 0, "another player's known copy leaves no ownership credit")
+    assertEq(ownFight.heal, 180, "a later equal own heal belongs to its actual fight")
+    stop()
+
+    fresh()
+    local petFight = start()
+    coverage(200)
+    STATE.pet = true
+    BT:ShowCombat({kind="heal", amount=180, toMe=true, srcGUID=UnitGUID("pet"), spell="Pet Heal"})
+    BT:OnUnitCombat("player", "HEAL", "", 180, 8)
+    stop()
+    local afterPet = start()
+    heal(180)
+    logged(180)
+    Advance(0.7)
+    assertEq(petFight.heal, 0, "a known pet copy leaves no ownership credit")
+    assertEq(afterPet.heal, 180, "a later equal own heal cannot match the pet's old event")
+    stop()
 
     if COMBAT then COMBAT = false fire("PLAYER_REGEN_ENABLED") end
     clear()
