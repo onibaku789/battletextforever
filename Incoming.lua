@@ -624,6 +624,7 @@ function BT:ShowCombat(info)
             elseif pet then
                 self:NoteSelfHeal(info.amount, info.overheal)
             else
+                self:NoteSelfHeal(info.amount, info.overheal)
                 self:NoteLogIncoming("heal")   -- (your pet's heal on you comes with "My actions" + Pet)
             end
             if nothing or not self:HealShown(info.amount) or (rule and rule.hide) then return true end
