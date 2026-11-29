@@ -26,6 +26,7 @@ if scenario == "tests/run_tests.lua" then
     if code ~= 0 and code ~= true then os.exit(1) end
     for _, name in ipairs({
         "combat-keyboard-release",
+        "localized-plain-log-numbers",
     }) do
         local regression = os.execute(lua .. " tests/regressions/" .. name .. ".lua")
         if regression ~= 0 and regression ~= true then os.exit(1) end
