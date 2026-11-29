@@ -116,7 +116,7 @@ WoW: Forever doesn't let addons read the combat log. The game tells an addon **w
 - **Buffs** (off unless you turn them on) show when they go on or come off. The game hides your buffs during a fight: there, a buff you put on yourself (Slice and Dice, Evasion, Sprint...) shows as you cast it, and the rest of what changed, including when those ran out, shows when the fight ends. Food, drink, and buffs with no time limit (mounts, auras, stances) aren't shown, and nothing is shown when you die.
 - **The last swing on a mob may not show**: the game stops reporting a unit the moment it dies.
 - **Damage you take has no spell names.** Its school still shows (the game doesn't hide it).
-- **The fight summary counts what BattleText can read.** When the game hides a hit's number, it isn't in the total. Killing blows (and their sound) need the game to let BattleText read its combat lines.
+- **The fight summary counts what BattleText can read.** When the game hides a hit's number, it isn't in the total. Killing blows (and their sound) are found alone: a mob you've been hitting that dies right after a hit. In a group the game doesn't say whose hit killed it, so they need the game to let BattleText read its combat lines.
 - **Auto attacks off**: without the game's combat lines, a physical hit BattleText can't name counts as a swing and is hidden too.
 - When the game does let BattleText read the Combat Log's lines, they're used instead: every hit then has its spell, and your pet's hits are marked.
 

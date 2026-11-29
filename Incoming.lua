@@ -676,8 +676,7 @@ function BT:ShowCombat(info)
         return self:ShowDispel(info, mine, pet)
     elseif info.kind == "kill" then
         if mine then
-            if db.soundKill then self:PlayAlert("kill") end
-            if db.nKill then self:Notify(L["Killing blow!"], C.combat, { crit = true }) end
+            self:YourKill()
             return true
         end
     end

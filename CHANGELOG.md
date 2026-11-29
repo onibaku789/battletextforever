@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.51.1
+
+- **The kill sound and "Killing blow!" work again when you play alone.** They went by the game's "You killed" combat line, and the game doesn't send it to addons, so they never came. Now BattleText sees the kill itself: a mob you've been hitting that dies right after a hit. This needs enemy nameplates on, or the mob as your target. In a group the game doesn't say whose hit landed the kill, so there it still only works when the game shows that line.
+- **Rake's last ticks show.** When a mob ran from you with Rake on it, a tick could go missing ("no line of yours with it" in /btf debug) if nothing else had happened for a while. Alone, a bleed's tick on its beat now always shows.
+
 ## 1.51.0
 
 - **Every sound is loud enough now, with a Sound volume slider.** The game plays some of its own sounds very quietly: Whoosh at 1% (so it seemed to play nothing at all), Power up at 2.5%, Impact at 25% and Crafting crit, the default crit sound, at 40%. BattleText now plays every sound at the same volume, set with the new **Sound volume** slider on the General tab (100% to start with). Your game's Master volume still applies on top. (GitHub #51, thanks to nedempst.)

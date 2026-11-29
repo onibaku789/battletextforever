@@ -330,6 +330,72 @@ function BT:NoteFought(key, at)
     if not key then return end
     self.fought = self.fought or {}
     self.fought[key] = at
+    self:WatchKill(key).mine = at
+end
+
+---------------------------------------------------------------------------
+-- Your killing blows, without the game's "You killed" line (PARTY_KILL). Forever hides or doesn't
+-- send it (Tyler's druid /btf debug, 2026-11-29: no line at all at either kill), so the kill sound
+-- and "Killing blow!" never came. What the game does say: the mob reads as dead (UnitIsDead) at its
+-- last hit, or when its nameplate goes 0.28s later. Alone, a mob you've been hitting that dies right
+-- after a hit on it is your kill (or your pet's). In a group the game can't say whose hit it was,
+-- so there's no kill check there (Tyler's choice): only the readable line, when it comes.
+---------------------------------------------------------------------------
+local KILL_GAP = 0.5     -- the mob reads as dead within this long of the last hit on it
+local KILL_FOUGHT = 10   -- and a hit of yours on it was shown within this long
+local KILL_KEEP = 60     -- seconds a mob is kept in mind
+
+-- What's known about a mob (by UnitKey): .mine (your last shown hit), .hit (the last damage on it),
+-- .dead (its kill was heard)
+function BT:WatchKill(key)
+    local all = self.killWatch
+    if not all then
+        all = {}
+        self.killWatch = all
+    end
+    local w = all[key]
+    if not w then
+        w = {}
+        all[key] = w
+        -- (a cheap tidy, as mobs come)
+        local now = GetTime()
+        for k, o in pairs(all) do
+            if now - math.max(o.mine or 0, o.hit or 0, o.dead or 0) > KILL_KEEP and k ~= key then all[k] = nil end
+        end
+    end
+    return w
+end
+
+-- Damage on an enemy, whoever's (UNIT_COMBAT, under any of its names)
+function BT:NoteHitOn(unit, now)
+    local key = UnitKey(unit)
+    if not key then return end
+    self:WatchKill(key).hit = now
+    self:CheckKill(unit, now)
+end
+
+-- The mob may have just died (a hit on it, or its nameplate going)
+function BT:CheckKill(unit, now)
+    local key = UnitKey(unit)
+    local w = key and self.killWatch and self.killWatch[key]
+    if not w or w.dead or not w.hit or not w.mine or not self.db.enabled then return end
+    if now - w.hit > KILL_GAP or now - w.mine > KILL_FOUGHT then return end
+    if not Flag(UnitIsDead, unit) or self:InGroup() then return end
+    w.dead = now
+    if self.db.debug then
+        self:Record(("KILL %s (last hit %.2fs before, yours %.2fs before)"):format(unit, now - w.hit, now - w.mine))
+    end
+    self:YourKill(now)
+end
+
+-- The kill sound and "Killing blow!" (from the kill check above, or a readable PARTY_KILL line:
+-- once when both come)
+function BT:YourKill(now)
+    now = now or GetTime()
+    if self.killedAt and now - self.killedAt < 1 then return end
+    self.killedAt = now
+    if self.db.soundKill then self:PlayAlert("kill") end
+    if self.db.nKill then self:Notify(L["Killing blow!"], self.TEXT_COLORS.combat, { crit = true }) end
 end
 
 function BT:Finishing(unit, now)
@@ -2446,7 +2512,10 @@ function BT:ResolveFrame(seq, first, last)
             -- A tick of yours the game sends no line for (Rip), right on its beat, before a swing can
             -- take it. Not when a line comes right behind the hit: that's a tick with its line. Nor
             -- with a line just ahead of it in the frame (a swing landing with its line first).
-            if not spell and linesFlow and h.kind == "damage" then
+            -- (alone, also while no line has come for a while: the lines that do come may only be your
+            -- gear's or a heal's, and a bleed's tick never has one. Tyler's log, real_fight15.txt: a
+            -- Rake tick 12s after the last line went unshown)
+            if not spell and (linesFlow or h.solo) and h.kind == "damage" then
                 local lineBehind = false
                 local accounted = LineAccounted(seq, first, last, i)   -- (a shield's line isn't the hit's)
                 for j = first, last do
@@ -2806,6 +2875,7 @@ function BT:OnUnitHit(unit, action, flag, amount, school)
     elseif action and MISS_TEXT[action] then
         kind = "miss"
     end
+    if kind == "damage" and not myPet then self:NoteHitOn(unit, now) end
     -- The cheap answers first: most of a raid's events stop here, before any more questions to the game
     local why
     if not kind then
@@ -2906,6 +2976,36 @@ function BT:RecordUnitHit(unit, action, flag, amount, secret, school, why)
     self:Record(("UNIT_COMBAT %s %s %s %s school %s%s"):format(unit, tostring(action), tostring(flag),
         secret and "(hidden amount)" or tostring(amount), IsSecret(school) and "(hidden)" or tostring(school),
         why and (": " .. why) or ""))
+    -- (a line of its own, only when the unit doesn't read as alive: the lines above are matched by /btf report)
+    if unit ~= "player" and unit ~= "pet" then
+        local death = self:DeathNote(unit)
+        if not death:find("[dead no,", 1, true) then self:Record("  DEATH " .. unit .. death) end
+    end
+end
+
+-- Debug only: does a mob read as dead, and when was your last shown hit on it (the kill check:
+-- CheckKill). " [dead yes|no|hidden|?, hit by you 0.12s ago]"
+function BT:DeathNote(unit)
+    local dead = "?"
+    if UnitIsDead then
+        local ok, v = pcall(UnitIsDead, unit)
+        if ok then
+            if IsSecret(v) then dead = "hidden" elseif v then dead = "yes" else dead = "no" end
+        end
+    end
+    local key = UnitKey(unit)
+    local at = key and self.fought and self.fought[key]
+    local hit = at and ("%.2fs ago"):format(GetTime() - at) or "never"
+    return (" [dead %s, hit by you %s]"):format(dead, hit)
+end
+
+-- Debug only: the nameplate of a mob you hit going (dead or alive)
+function BT:RecordDeathEvent(unit)
+    if not self.db.debug then return end
+    unit = Str(unit)
+    local key = unit and UnitKey(unit)
+    if not key or not (self.killWatch and self.killWatch[key] and self.killWatch[key].mine) then return end
+    self:Record("PLATE GONE " .. unit .. self:DeathNote(unit))
 end
 
 -- A heal of yours on a player outside your group (GitHub #29: mouseover Penance on a stranger in the

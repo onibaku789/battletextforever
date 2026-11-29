@@ -607,8 +607,9 @@ local function BuildNotifications(p, refs)
     local card = Card(p, L["Show"], 0, 0, PAGE_W, 284)
     Setting(card, L["Combat"], 12, -30, "nCombat", L["+Combat and -Combat as you enter and leave a fight."])
     Setting(card, L["Killing blows"], COL2, -30, "nKill",
-        L["\"Killing blow!\" when your hit kills. Only when the game lets BattleText read its combat lines "
-        .. "(it often hides them)."])
+        L["\"Killing blow!\" when your hit kills. Alone: a mob you've been hitting that dies right after a hit "
+        .. "(enemy nameplates on, or it's your target). In a group the game doesn't say whose hit killed it, so only "
+        .. "when it lets BattleText read its combat lines (it usually hides them)."])
     Setting(card, L["Experience"], 12, -56, "nXP", L["The experience you gain, like \"+103 XP\". With \"Hide the game's own numbers\" on, the game's "
         .. "own \"+XP\" goes, and with it all of the game's pop-up text in the world."])
     Setting(card, L["Reputation"], COL2, -56, "nRep", L["Reputation you gain or lose with a faction."])
@@ -667,8 +668,8 @@ local function BuildNotifications(p, refs)
     refs.critSoundDropdown = Dropdown(extras, dx, -236, dw, soundKeys, soundName, "critSound",
         function(k) BT:SetAlertSound("crit", k) end, pickTip)
     local killSound = Setting(extras, L["Kill sound"], COL2, -238, "soundKill",
-        L["A sound on your killing blows (only when the game lets BattleText read its combat lines). "
-        .. "Pick it in the list beside it."])
+        L["A sound on your killing blows (alone; in a group only when the game lets BattleText read its combat "
+        .. "lines). Pick it in the list beside it."])
     dx, dw = AfterLabel(killSound, COL2, COL2 + 118, COL2 + 244, 80)
     refs.killSoundDropdown = Dropdown(extras, dx, -236, dw, soundKeys, soundName, "killSound",
         function(k) BT:SetAlertSound("kill", k) end, pickTip)

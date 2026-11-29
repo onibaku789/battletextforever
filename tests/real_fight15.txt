@@ -1,0 +1,296 @@
+ 966.144  PLATE GONE nameplate3 [dead no, hit by you never]
+ 966.187  PLATE GONE nameplate1 [dead no, hit by you never]
+ 966.673  PLATE GONE nameplate3 [dead no, hit by you never]
+ 966.685  PLATE GONE nameplate3 [dead no, hit by you never]
+ 966.699  PLATE GONE nameplate3 [dead no, hit by you never]
+ 967.490  PLATE GONE nameplate3 [dead no, hit by you never]
+ 968.360  PLATE GONE nameplate1 [dead no, hit by you never]
+ 968.767  PLATE GONE nameplate2 [dead no, hit by you never]
+ 970.989  PLATE GONE nameplate1 [dead no, hit by you never]
+ 971.869  PLATE GONE nameplate2 [dead no, hit by you never]
+ 973.601  SENT 5215 to ? (no name match, mouse not on a friend, target not a friend)
+ 973.601  CAST 5215 Prowl
+ 973.601  STEALTH on
+ 974.573  PLATE GONE nameplate3 [dead no, hit by you never]
+ 975.470  PLATE GONE nameplate3 [dead no, hit by you never]
+ 975.552  PLATE GONE nameplate2 [dead no, hit by you never]
+ 978.020  SENT 6785 to target [sent a name]
+ 978.020  SWING 0
+ 978.020  hidden  |Ky210|k
+ 978.020  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 978.020  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 978.020  UNIT_COMBAT softenemy WOUND  (hidden amount) school 1: same hit, under another name
+ 978.020  CAST 6785 Ravage
+ 978.020  STEALTH off
+ 978.020  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+ 978.020  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+ 978.020  UNIT_COMBAT softenemy WOUND  (hidden amount) school 8: same hit, under another name
+ 978.020    nameplate1 (hidden amount): cast of Ravage
+ 978.020    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 978.419  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 978.020    nameplate1 (hidden amount): hidden on the Spells tab (Spiked Shell Band)
+ 978.954  SWING 0
+ 979.015  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 1
+ 979.015  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+ 979.020  SOUND UI_REFORGING_REFORGE (23291) at 100%: the game plays it at ?
+ 979.015    nameplate1 (hidden amount): shown
+ 979.562  SENT 1823 to target [sent a name]
+ 979.562  CAST 1823 Rake
+ 979.562  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 979.562  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 979.562    nameplate1 (hidden amount): cast of Rake
+ 980.013  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 980.013  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 980.018  SWING 0
+ 980.013    nameplate1 (hidden amount): shown
+ 980.415  UNIT_COMBAT player DODGE  (hidden amount) school 1
+ 980.781  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 980.781  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 980.781    nameplate1 (hidden amount): shown
+ 980.995  SWING 0
+ 981.103  SENT 5201 to target [sent a name]
+ 981.103  CAST 5201 Claw
+ 981.103  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 981.103  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 981.103    nameplate1 (hidden amount): cast of Claw
+ 981.946  UNIT_COMBAT player MISS  (hidden amount) school 1
+ 982.016  UNIT_COMBAT nameplate1 PARRY  (hidden amount) school 1
+ 982.016  UNIT_COMBAT target PARRY  (hidden amount) school 1: same hit, under another name
+ 982.016    nameplate1 (hidden amount): shown
+ 982.028  SWING 0
+ 982.460  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 1
+ 982.460  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+ 982.466  SOUND UI_REFORGING_REFORGE (23291) at 100%: the game plays it at ?
+ 982.460    nameplate1 (hidden amount): tick of Rake
+ 982.501  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 982.501  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 982.501    nameplate1 (hidden amount): shown
+ 982.936  SWING 0
+ 983.771  UNIT_COMBAT player DODGE  (hidden amount) school 1
+ 983.783  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 1
+ 983.783  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+ 983.790  SOUND UI_REFORGING_REFORGE (23291) at 100%: the game plays it at ?
+ 983.783    nameplate1 (hidden amount): shown
+ 984.031  SWING 0
+ 984.463  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 984.463  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 984.463    nameplate1 (hidden amount): shown
+ 984.877  SENT 5201 to target [sent a name]
+ 984.877  CAST 5201 Claw
+ 984.877  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 984.877  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 984.877    nameplate1 (hidden amount): cast of Claw
+ 985.033  SWING 0
+ 985.342  hidden  |Ky211|k
+ 985.445  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+ 985.445  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+ 985.445    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 985.466  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 985.466  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 985.466    nameplate1 (hidden amount): tick of Rake
+ 985.548  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 1
+ 985.548  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+ 985.553  SOUND UI_REFORGING_REFORGE (23291) at 100%: the game plays it at ?
+ 985.548    nameplate1 (hidden amount): shown
+ 985.742  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 985.445    nameplate1 (hidden amount): hidden on the Spells tab (Spiked Shell Band)
+ 985.979  SWING 0
+ 986.458  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 1
+ 986.458  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+ 986.463  SOUND UI_REFORGING_REFORGE (23291) at 100%: the game plays it at ?
+ 986.458    nameplate1 (hidden amount): shown
+ 987.041  SWING 0
+ 987.383  hidden  |Ky212|k
+ 987.383  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+ 987.383  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+ 987.383    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+ 987.471  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 987.471  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 987.471    nameplate1 (hidden amount): shown
+ 987.783  UNIT_COMBAT player WOUND  (hidden amount) school 1
+ 987.383    nameplate1 (hidden amount): hidden on the Spells tab (Spiked Shell Band)
+ 988.055  SWING 0
+ 988.262  SENT 22568 to target [sent a name]
+ 988.262  CAST 22568 Ferocious Bite
+ 988.262  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 988.262  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 988.262    nameplate1 (hidden amount): cast of Ferocious Bite
+ 988.488  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 988.488  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+ 988.488    nameplate1 (hidden amount): tick of Rake
+ 989.044  SWING 0
+ 989.066  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 989.066    DEATH nameplate1 [dead yes, hit by you 0.58s ago]
+ 989.066  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+ 989.066    DEATH nameplate1 [dead yes, hit by you 0.58s ago]
+ 989.066    nameplate1 (hidden amount): shown
+ 989.066    nameplate1 (hidden amount): shown
+ 989.341  PLATE GONE nameplate1 [dead yes, hit by you 0.28s ago]
+ 991.002  UNIT_COMBAT player HEAL  (hidden amount) school 1
+ 991.002  hidden  |Ky99|k
+ 991.002    player heal: named Thrill of Adventure
+ 991.365  PLATE GONE nameplate2 [dead no, hit by you never]
+ 993.028  UNIT_COMBAT player HEAL  (hidden amount) school 1
+ 993.028  hidden  |Ky99|k
+ 993.061  PLATE GONE nameplate2 [dead no, hit by you never]
+ 993.067  PLATE GONE nameplate1 [dead no, hit by you never]
+ 993.028    player heal: named Thrill of Adventure
+ 995.064  UNIT_COMBAT player HEAL  (hidden amount) school 1
+ 995.064  hidden  |Ky99|k
+ 995.064    player heal: named Thrill of Adventure
+ 996.695  PLATE GONE nameplate2 [dead no, hit by you never]
+ 997.024  SENT 5215 to ? (no name match, mouse not on a friend, target not a friend)
+ 997.024  CAST 5215 Prowl
+ 997.024  UNIT_COMBAT player HEAL  (hidden amount) school 1
+ 997.024  hidden  |Ky99|k
+ 997.024  STEALTH on
+ 997.024    player heal: named Thrill of Adventure
+ 999.060  UNIT_COMBAT player HEAL  (hidden amount) school 1
+ 999.060  hidden  |Ky153|k
+ 999.278  PLATE GONE nameplate2 [dead no, hit by you never]
+ 999.060    player heal: named Thrill of Adventure
+1000.403  PLATE GONE nameplate2 [dead no, hit by you never]
+1000.857  PLATE GONE nameplate3 [dead no, hit by you never]
+1001.806  PLATE GONE nameplate3 [dead no, hit by you never]
+1002.222  PLATE GONE nameplate2 [dead no, hit by you never]
+1005.400  SENT 6785 to target [sent a name]
+1005.400  SWING 0
+1005.400  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1005.400  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1005.400  UNIT_COMBAT softenemy WOUND  (hidden amount) school 1: same hit, under another name
+1005.400  CAST 6785 Ravage
+1005.400  STEALTH off
+1005.400    nameplate1 (hidden amount): cast of Ravage
+1005.796  UNIT_COMBAT player MISS  (hidden amount) school 1
+1006.397  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 1
+1006.397  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+1006.402  SWING 0
+1006.402  SOUND UI_REFORGING_REFORGE (23291) at 100%: the game plays it at ?
+1006.397    nameplate1 (hidden amount): shown
+1006.762  SENT 1823 to target [sent a name]
+1006.762  CAST 1823 Rake
+1006.762  UNIT_COMBAT nameplate1 PARRY  (hidden amount) school 1
+1006.762  UNIT_COMBAT target PARRY  (hidden amount) school 1: same hit, under another name
+1006.762    nameplate1 (hidden amount): cast of Rake
+1007.162  hidden  |Ky213|k
+1007.162  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+1007.162  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+1007.162    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+1007.399  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1007.399  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1007.399    nameplate1 (hidden amount): shown
+1007.410  SWING 0
+1007.497  PLATE GONE nameplate3 [dead no, hit by you never]
+1007.694  UNIT_COMBAT player WOUND  (hidden amount) school 1
+1007.162    nameplate1 (hidden amount): hidden on the Spells tab (Spiked Shell Band)
+1007.704  SENT 1823 to target [sent a name]
+1007.704  CAST 1823 Rake
+1007.704  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1007.704  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1007.704    nameplate1 (hidden amount): cast of Rake
+1008.405  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 1
+1008.405  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+1008.410  SOUND UI_REFORGING_REFORGE (23291) at 100%: the game plays it at ?
+1008.405    nameplate1 (hidden amount): shown
+1008.421  SWING 0
+1009.184  UNIT_COMBAT nameplate1 WOUND CRITICAL (hidden amount) school 1
+1009.184  UNIT_COMBAT target WOUND CRITICAL (hidden amount) school 1: same hit, under another name
+1009.189  SOUND UI_REFORGING_REFORGE (23291) at 100%: the game plays it at ?
+1009.184    nameplate1 (hidden amount): shown
+1010.432  SWING 0
+1010.780  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1010.780  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1010.780    nameplate1 (hidden amount): tick of Rake
+1011.196  UNIT_COMBAT nameplate1 DODGE  (hidden amount) school 1
+1011.196  UNIT_COMBAT target DODGE  (hidden amount) school 1: same hit, under another name
+1011.196    nameplate1 (hidden amount): shown
+1011.212  UNIT_COMBAT player DODGE  (hidden amount) school 1
+1011.296  PLATE GONE nameplate3 [dead no, hit by you never]
+1011.333  SENT 5201 to target [sent a name]
+1011.333  CAST 5201 Claw
+1011.333  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1011.333  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1011.333  PLATE GONE nameplate2 [dead no, hit by you never]
+1011.333    nameplate1 (hidden amount): cast of Claw
+1011.438  SWING 0
+1012.163  PLATE GONE nameplate3 [dead no, hit by you never]
+1012.204  UNIT_COMBAT nameplate1 WOUND GLANCING (hidden amount) school 1
+1012.204  UNIT_COMBAT target WOUND GLANCING (hidden amount) school 1: same hit, under another name
+1012.204    nameplate1 (hidden amount): shown
+1012.445  SWING 0
+1012.685  hidden  |Ky214|k
+1012.685  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+1012.685  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+1012.685    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+1013.082  UNIT_COMBAT player WOUND  (hidden amount) school 1
+1012.685    nameplate1 (hidden amount): hidden on the Spells tab (Spiked Shell Band)
+1013.135  SENT 5201 to target [sent a name]
+1013.135  CAST 5201 Claw
+1013.135  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1013.135  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1013.135    nameplate1 (hidden amount): cast of Claw
+1013.378  SWING 0
+1013.442  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1013.442  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1013.442    nameplate1 (hidden amount): shown
+1013.774  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1013.774  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1013.774    nameplate1 (hidden amount): tick of Rake
+1013.876  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1013.876  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1013.876    nameplate1 (hidden amount): shown
+1014.448  SWING 0
+1014.590  hidden  |Ky215|k
+1014.703  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+1014.703  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+1014.703    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+1015.120  UNIT_COMBAT player WOUND  (hidden amount) school 1
+1014.703    nameplate1 (hidden amount): hidden on the Spells tab (Spiked Shell Band)
+1015.210  UNIT_COMBAT nameplate1 WOUND GLANCING (hidden amount) school 1
+1015.210  UNIT_COMBAT target WOUND GLANCING (hidden amount) school 1: same hit, under another name
+1015.210    nameplate1 (hidden amount): shown
+1015.396  SWING 0
+1015.770  SENT 22568 to target [sent a name]
+1015.770  CAST 22568 Ferocious Bite
+1015.770  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1015.770  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1015.770    nameplate1 (hidden amount): cast of Ferocious Bite
+1016.443  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1016.443  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1016.443    nameplate1 (hidden amount): shown
+1016.453  SWING 0
+1016.620  hidden  |Ky215|k
+1016.620  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 8
+1016.620  UNIT_COMBAT target WOUND  (hidden amount) school 8: same hit, under another name
+1016.620    nameplate1 (hidden amount): waiting: your seal's, your shield's or your gear's?
+1016.798  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1016.798  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1016.798    nameplate1 (hidden amount): tick of Rake
+1017.022  PLATE GONE nameplate3 [dead no, hit by you never]
+1017.083  PLATE GONE nameplate2 [dead no, hit by you never]
+1017.148  UNIT_COMBAT player WOUND  (hidden amount) school 1
+1016.620    nameplate1 (hidden amount): hidden on the Spells tab (Spiked Shell Band)
+1017.218  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1017.218  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1017.218    nameplate1 (hidden amount): shown
+1022.552  SENT 1823 to target [sent a name]
+1022.552  CAST 1823 Rake
+1022.552  SWING 0
+1022.552  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1022.552  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1022.552    nameplate1 (hidden amount): cast of Rake
+1022.983  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1022.983  UNIT_COMBAT target WOUND  (hidden amount) school 1: same hit, under another name
+1022.983    nameplate1 (hidden amount): shown
+1023.539  PLATE GONE nameplate1 [dead no, hit by you 0.56s ago]
+1025.540  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1025.540    nameplate1 (hidden amount): tick of Rake
+1028.562  UNIT_COMBAT nameplate1 WOUND  (hidden amount) school 1
+1028.562    nameplate1 (hidden amount): no line of yours with it
+1028.841  PLATE GONE nameplate1 [dead yes, hit by you 3.30s ago]
+1030.563  UNIT_COMBAT player HEAL  (hidden amount) school 1
+1030.563  hidden  |Ky99|k
+1030.563    player heal: no cast of yours with it
+1032.562  UNIT_COMBAT player HEAL  (hidden amount) school 1
+1032.562  hidden  |Ky99|k
+1032.562    player heal: no cast of yours with it

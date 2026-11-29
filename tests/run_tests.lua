@@ -3376,7 +3376,13 @@ local function replay(file, happenings, whoToo, friends)
     for line in read_file(ADDON_DIR .. "/tests/" .. file):gmatch("[^\r\n]+") do
         local time, what = line:match("^%s*([%d%.]+)%s%s(.*)$")
         assert(time, "a line of the recording: " .. line)
-        if not what:find("^%s") then   -- (indented lines are BattleText's own verdicts)
+        if what:find("^%s+DEATH %S+ %[dead yes") then
+            -- (since 1.51.1: the hit just before it found its mob dead)
+            events[#events].dead = true
+        elseif what:find("^SENT") or what:find("^STEALTH") or what:find("^SOUND") or what:find("^KILL")
+            or what:find("^TARGET HEALTH") then
+            -- (notes only: nothing the game sent that the replay needs)
+        elseif not what:find("^%s") then   -- (indented lines are BattleText's own verdicts)
             local e = { time = tonumber(time), what = what }
             e.unit, e.action, e.flag, e.amount, e.school = what:match("^UNIT_COMBAT (%S+) (%S+) (%S*) (%S+) school (%d+)")
             if not e.unit then   -- (a hidden amount: "(hidden amount)")
@@ -3444,7 +3450,18 @@ local function replay(file, happenings, whoToo, friends)
         STATE.who = { target = target, softenemy = target }
         for token, id in pairs(mobs) do STATE.who[token] = id end
         if whoToo then whoToo(STATE.who, target) end
-        if e.what:find("^hidden") then
+        if e.what:find("^PLATE GONE") then
+            -- A nameplate going (since 1.51.1): its mob dead or alive as the recording says
+            local token = e.what:match("^PLATE GONE (%S+)")
+            local id = mobs[token]
+            if id then
+                local dead = e.what:find("[dead yes", 1, true) ~= nil
+                if dead then STATE.unit[id].dead = true end
+                fire("NAME_PLATE_UNIT_REMOVED", token)
+                -- (a dead mob's nameplate token goes to the next mob)
+                if dead then mobs[token], seen[token] = nil, nil end
+            end
+        elseif e.what:find("^hidden") then
             assertEq(log(e.what:match("(|K.-|k)")), true, "the line arrives")
         elseif e.what:find("^CAST") then
             fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-r", tonumber(e.what:match("^CAST (%d+)")))
@@ -3455,6 +3472,7 @@ local function replay(file, happenings, whoToo, friends)
                 STATE.who[e.unit] = mob(e.unit, e.time)
             end
             local amount = e.secret and Secret(100) or tonumber(e.amount)
+            if e.dead and STATE.who[e.unit] then STATE.unit[STATE.who[e.unit]].dead = true end
             fire("UNIT_COMBAT", e.unit, e.action, e.flag, amount, tonumber(e.school))
         else
             -- (logs since 1.18.1 end in "school <n>")
@@ -4391,6 +4409,67 @@ for _, grouped in ipairs({ false, true }) do
     STATE.class, STATE.group = "DRUID", false
     STATE.who = {}
     clear()
+end
+step("a fifteenth real fight: two kills with no kill line (Tyler, cat druid)")
+-- tests/real_fight15.txt (1.51.0 with kill-check debug lines; times past 999.999 carry on from 1000).
+-- Two mobs killed alone, nameplates on. Neither kill has a "You killed" line (PARTY_KILL), hidden or
+-- not, so the kill sound and "Killing blow!" never came. Kill 1: the last hit (989.066) comes under
+-- nameplate1 only, with the mob already dead. Kill 2: the last hit is a Rake tick (1028.562) on a mob
+-- that still reads alive; its nameplate goes 0.28s later (1028.841) with it dead. A nameplate going
+-- with its mob alive (1023.539) is no kill. That last Rake tick went unshown in 1.51.0 ("no line of
+-- yours with it"): no line had come for 12s, so the ticks the game sends no line for weren't looked for.
+do
+    for _, grouped in ipairs({ false, true }) do
+        freshFight()
+        STATE.group = grouped
+        fire("PLAYER_REGEN_ENABLED")
+        BT.killWatch, BT.killedAt = nil, nil
+        BT.db.soundKill, BT.db.nKill = true, true
+        STATE.sounds = {}
+        BT.db.debug, BT.recorded = true, {}
+        local said = {}
+        local realNotify = BT.Notify
+        BT.Notify = function(self, text, ...)
+            said[#said + 1] = text
+            return realNotify(self, text, ...)
+        end
+        replay("real_fight15.txt")
+        if os.getenv("DUMP") then for _, r in ipairs(BT.recorded) do io.stderr:write(r, "\n") end end
+        BT.Notify = realNotify
+        -- Kill 2's last Rake tick: the mob had run from him, and no line had come for 12s (only his
+        -- ring's and Thrill's ever do). Alone, a tick on its beat is still named with no lines arriving.
+        local by = verdicts(BT.recorded, 973.601)
+        if not grouped then
+            assertEq(table.concat(by["1025.540 nameplate1"] or {}, " / "), "tick of Rake", "kill 2's first tick")
+            assertEq(table.concat(by["1028.562 nameplate1"] or {}, " / "), "tick of Rake",
+                "kill 2's last tick, 12s after the last line (in 1.51.0: no line of yours with it)")
+        end
+        local kills = {}
+        for _, r in ipairs(BT.recorded) do
+            local what = r:match("^%s*[%d%.]+%s+(KILL .+)$")
+            if what then kills[#kills + 1] = what end
+        end
+        local blows = 0
+        for _, t in ipairs(said) do if t == "Killing blow!" then blows = blows + 1 end end
+        local killSounds = 0
+        for _, kit in ipairs(STATE.sounds) do if kit == 50111 then killSounds = killSounds + 1 end end
+        if grouped then
+            assertEq(#kills, 0, "in a group: no kill check (whose hit it was can't be told)")
+            assertEq(blows + killSounds, 0, "and nothing said or heard")
+        else
+            assertEq(#kills, 2, "both kills found: " .. table.concat(kills, " / "))
+            assertEq(kills[1], "KILL nameplate1 (last hit 0.00s before, yours 0.58s before)",
+                "kill 1: the last hit finds it dead")
+            assert(kills[2]:find("^KILL nameplate1 %(last hit 0%.28s before"), "kill 2: its nameplate going, 0.28s after the Rake tick: " .. kills[2])
+            assertEq(blows, 2, "\"Killing blow!\" twice")
+            assertEq(killSounds, 2, "the kill sound twice")
+        end
+        BT.db.debug, BT.recorded = false, nil
+        BT.db.soundKill, BT.db.nKill = false, BT.DEFAULTS.nKill
+        STATE.group = false
+        STATE.who = {}
+        clear()
+    end
 end
 -- A Holy hit on Consecration's beat with no line (none late either), a blow on you just before it that
 -- another answer already had, and a blow after it: the aura's answer to that one (in 1.49.4 it was
