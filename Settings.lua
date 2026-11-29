@@ -842,7 +842,8 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         BT:SetStartMacro()   -- last chance before the fight to note which chat tab you're on
         BT:KeepLogFlowing()   -- (in case something turned the lines off since)
         if BT.db.nCombat then BT:Notify(L["+Combat"], BT.TEXT_COLORS.combat) end
-        BT.fight = { start = GetTime(), damage = 0, heal = 0 }
+        BT.fightNumber = (BT.fightNumber or 0) + 1
+        BT.fight = { start = GetTime(), damage = 0, heal = 0, serial = BT.fightNumber }
         BT.actedInFight = false
     elseif event == "PLAYER_REGEN_ENABLED" then
         if BT.db.nCombat then BT:Notify(L["-Combat"], BT.TEXT_COLORS.notify) end
