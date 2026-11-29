@@ -345,6 +345,7 @@ function BT:SelectArea(a)
     if a and (self.db.locked or InCombatLockdown()) then a = nil end
     if was then for _, edge in ipairs(was.mover.selected) do edge:Hide() end end
     self.selectedArea = a
+    if was or a then self:TraceTest("LAYOUT_SELECTION", a ~= nil) end
     local keys = self.nudgeKeys
     if a and not keys then
         keys = CreateFrame("Frame", "BattleTextForeverNudge", UIParent)

@@ -655,7 +655,11 @@ function BT:NoteAction(now)
     if not (self.hiddenSeen or self.startRequested) or not Flag(InCombatLockdown) then return end
     self.dryFrom = self.dryFrom or now
     self.dryActs = (self.dryActs or 0) + 1
+    if self.dryActs == 1 or self.dryActs == LINES_DRY_ACTS then
+        self:TraceTest("WATCHDOG_GAP", self.dryActs, now - self.dryFrom)
+    end
     if self.dryActs < LINES_DRY_ACTS or now - self.dryFrom < LINES_DRY_TIME then return end
+    self:TraceTest("WATCHDOG_OUTAGE", self.dryActs, now - self.dryFrom)
     if self.db.debug then self:Record("LINES STOPPED: no line for " .. self.dryActs .. " casts and swings") end
     self.hiddenSeen, self.startRequested, self.dryActs, self.dryFrom = nil, nil, 0, nil
     self.started = nil
@@ -3070,7 +3074,14 @@ end
 function BT:OnCombatLogMessage(message, _, _, _, order)
     -- Old lines replayed when the Combat Log window refills aren't news
     local oldest = Enum and Enum.CombatLogMessageOrder and Enum.CombatLogMessageOrder.Oldest
-    if oldest ~= nil and not IsSecret(order) and order == oldest then return end
+    if oldest ~= nil and not IsSecret(order) and order == oldest then
+        self:CountTestLine("history")
+        return
+    end
+    self:CountTestLine("fresh")
+    if not self.started or self.startRequested or (self.dryActs or 0) >= 3 then
+        self:TraceTest("LOG_RESUMED")
+    end
     -- Any fresh line proves flow; replayed history does not.
     self.dryActs, self.dryFrom = 0, nil
     self.startRequested = nil   -- a fresh line confirms the attempt
@@ -3084,6 +3095,7 @@ function BT:OnCombatLogMessage(message, _, _, _, order)
     local hidden = IsSecret(message)
     if not hidden and (type(message) ~= "string" or message:find("|K", 1, true)) then hidden = true end
     if hidden then
+        self:CountTestLine("hidden")
         if self.db.debug then self:Record("hidden  " .. (Str(message) or "(a hidden value)")) end
         self:NoteHiddenLine(GetTime())
         self:StrangerLine(message, GetTime())
@@ -3094,6 +3106,7 @@ function BT:OnCombatLogMessage(message, _, _, _, order)
     -- UNIT_COMBAT is then left out
     if info and (info.fromMe or self:IsPetLine(info)) then self:NoteReadLine(info.destGUID, GetTime()) end
     local shown = info ~= nil and self:ShowCombat(info)
+    self:CountTestLine(shown and "read" or "skipped")
     if self.db.debug then self:Record((shown and "read    " or "skipped ") .. message) end
 end
 
@@ -3114,6 +3127,81 @@ function BT:Record(text, time)
         for i = #list - RECORD_MOST + 1, #list do kept[#kept + 1] = list[i] end
         self.recorded = kept
     end
+end
+
+
+-- Temporary playtest diagnostics, separate from settings. WoW saves this bounded
+-- history on logout/reload. No hidden value is compared, joined or persisted.
+local TEST_EVENTS, TEST_DETAILS, TEST_SESSIONS = 800, 1000, 3
+local function TestValue(value)
+    if IsSecret(value) then return "(hidden)" end
+    if type(value) == "boolean" then return value and "true" or "false" end
+    local text = Str(value)
+    if text then return text:sub(1, 2000) end
+    local n = Num(value)
+    return n and tostring(n) or "-"
+end
+
+function BT:StartTestSession()
+    local saved = type(BattleTextForeverTestLog) == "table" and BattleTextForeverTestLog or {}
+    local sessions = type(saved.sessions) == "table" and saved.sessions or {}
+    while #sessions >= TEST_SESSIONS do table.remove(sessions, 1) end
+    local session = { version = self.TEST_VERSION, events = {}, counts = {},
+        started = GetServerTime and GetServerTime() or 0 }
+    sessions[#sessions + 1] = session
+    BattleTextForeverTestLog = { schema = 1, sessions = sessions }
+    self.testSession = session
+    self:TraceTest("SESSION_START")
+end
+
+function BT:CountTestLine(kind)
+    local s = self.testSession
+    if s then s.counts[kind] = (s.counts[kind] or 0) + 1 end
+end
+
+function BT:TraceTest(event, ...)
+    local s = self.testSession
+    if not s then return end
+    local detail = {}
+    for i = 1, select("#", ...) do detail[i] = TestValue(select(i, ...)) end
+    local c, f = s.counts, self.fight
+    local state = ("started=%s requested=%s hiddenSeen=%s dry=%s combat=%s fight=%s pending=%s lines=%d/%d/%d/%d/%d")
+        :format(TestValue(self.started), TestValue(self.startRequested), TestValue(self.hiddenSeen),
+            TestValue(self.dryActs), TestValue(Flag(InCombatLockdown)), TestValue(f and f.serial),
+            TestValue(f and f.pending), c.fresh or 0, c.read or 0, c.hidden or 0, c.skipped or 0, c.history or 0)
+    local rows = s.events
+    rows[#rows + 1] = ("%.3f %s %s | %s"):format(GetTime(), TestValue(event), table.concat(detail, " "), state)
+    if #rows > TEST_EVENTS then
+        local kept = {}
+        for i = #rows - TEST_EVENTS + 101, #rows do kept[#kept + 1] = rows[i] end
+        s.events = kept
+    end
+end
+
+function BT:SaveTestDetails()
+    local s = self.testSession
+    if not s then return end
+    local source, lines = self.recorded or {}, {}
+    for i = math.max(1, #source - TEST_DETAILS + 1), #source do
+        lines[#lines + 1] = TestValue(source[i])
+    end
+    s.details = lines
+end
+
+function BT:OpenTestTrace()
+    self:TraceTest("MANUAL_MARK")
+    self:SaveTestDetails()
+    local rows = { "BattleText playtest " .. self.TEST_VERSION,
+        "lines=fresh/read/hidden/skipped/history; time=seconds since game startup" }
+    for i, s in ipairs(BattleTextForeverTestLog and BattleTextForeverTestLog.sessions or {}) do
+        rows[#rows + 1] = "--- Session " .. i .. ": " .. TestValue(s.version) .. " UTC epoch " .. TestValue(s.started)
+        for _, line in ipairs(s.events or {}) do rows[#rows + 1] = TestValue(line) end
+        if s.details and #s.details > 0 then
+            rows[#rows + 1] = "--- Detailed /btf debug lines ---"
+            for _, line in ipairs(s.details) do rows[#rows + 1] = TestValue(line) end
+        end
+    end
+    self:ShowTextWindow("Playtest trace: Ctrl+C to copy", (table.concat(rows, "\n"):gsub("|", "||")), #rows)
 end
 
 -- Shared with the files loaded after this one

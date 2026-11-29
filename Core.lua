@@ -4,7 +4,7 @@
 -- the game lets an addon read them (see Parse.lua).
 
 local ADDON, ns = ...
-local BT = {}
+local BT = { TEST_VERSION = "1.53.0-test.7429" }
 ns.BT = BT
 -- The locals the other files share (Display.lua, Attribution.lua...): see the end of each file
 local S = {}

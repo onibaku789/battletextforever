@@ -268,7 +268,11 @@ function BT:OnInterrupted(unit, castGUID, spellId, interruptedBy, castBarID)
             if same then duplicate = true end
         end
     end
-    if duplicate then return end
+    if duplicate then
+        self:TraceTest("INTERRUPT_DUPLICATE", unit, "cast", cast ~= nil, "bar", bar ~= nil)
+        return
+    end
+    self:TraceTest("INTERRUPT_SHOWN", unit, "pet", pet, "cast", cast ~= nil, "bar", bar ~= nil)
     -- Without either identifier there is no evidence two events are one cast.
     if cast or bar then
         self.interrupted[#self.interrupted + 1] = { cast = cast, bar = bar, guid = guid, unit = unit, at = now }

@@ -159,3 +159,18 @@ BattleText Forever is free. If you enjoy it, you can [leave a small tip on Ko-fi
 MIT — see [LICENSE](LICENSE).
 
 The fonts in the `Fonts` folder are open fonts, unmodified, each under its own licence (in `Fonts/Licenses`): Anton, Archivo Black, Bangers, Barlow Condensed, Bebas Neue, Cinzel Decorative, Fira Sans, Lato, Metamorphous, New Rocker, Poppins, Press Start 2P, PT Sans Narrow, Rajdhani and Russo One (SIL Open Font License 1.1), Luckiest Guy and Permanent Marker (Apache License 2.0), and Ubuntu (Ubuntu Font Licence 1.0).
+# Playtest 1.53.0-test.7429
+
+This branch combines the ten reviewed fixes and adds temporary diagnostics for in-game testing.
+
+- `/btf version` identifies this build.
+- `/btf trace` shows the automatic diagnostic history; Ctrl+C copies it.
+- `/btf mark description` records a marker when something looks wrong.
+- `/btf debug` toggles the existing detailed combat log; `/btf copy` shows it.
+
+Automatic diagnostics keep the last three sessions, with at most 800 state events per session.
+Up to 1,000 detailed log lines are captured when opening the trace or logging out.
+WoW saves this history on normal logout or `/reload` in the character's
+`SavedVariables/BattleTextForever.lua`, under `BattleTextForeverTestLog`.
+Hidden game values are redacted. Diagnostic history is separate from addon settings.
+

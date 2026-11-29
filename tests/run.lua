@@ -35,6 +35,7 @@ if scenario == "tests/run_tests.lua" then
         "combat-reset-settings",
         "interrupt-cast-identity",
         "deferred-fight-totals",
+        "playtest-diagnostics",
     }) do
         local regression = os.execute(lua .. " tests/regressions/" .. name .. ".lua")
         if regression ~= 0 and regression ~= true then os.exit(1) end

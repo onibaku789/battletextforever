@@ -58,6 +58,7 @@ function BT:DeferSettingsChange(method, value)
     if not InCombatLockdown() then return false end
     self.pendingSettings = self.pendingSettings or {}
     self.pendingSettings[#self.pendingSettings + 1] = { method = method, value = value }
+    self:TraceTest("SETTINGS_DEFERRED", method, value)
     Print(L["settings will change when this fight ends."])
     return true
 end
@@ -66,6 +67,7 @@ function BT:ApplyPendingSettings()
     if InCombatLockdown() then return end
     local pending = self.pendingSettings
     self.pendingSettings = nil
+    if pending then self:TraceTest("SETTINGS_APPLY", #pending) end
     for _, change in ipairs(pending or {}) do self[change.method](self, change.value) end
 end
 
@@ -693,7 +695,15 @@ SlashCmdList.BATTLETEXTFOREVER = function(msg)
     elseif cmd == "debug" then
         BT.db.debug = not BT.db.debug
         if BT.db.debug then BT.recorded = {} end
+        BT:TraceTest("DETAIL_DEBUG", BT.db.debug)
         Print(BT.db.debug and L["debug on. Play for a while, then type /btf report to see what looked wrong (or /btf copy for everything)."] or L["debug off."])
+    elseif cmd == "trace" then
+        BT:OpenTestTrace()
+    elseif cmd == "version" then
+        Print("Playtest " .. BT.TEST_VERSION)
+    elseif cmd == "mark" then
+        BT:TraceTest("USER_MARK", (msg or ""):match("^%s*%S+%s*(.*)$"))
+        Print("Playtest marker saved.")
     elseif cmd == "copy" then
         BT:OpenCopyWindow()
     elseif cmd == "report" then
@@ -718,6 +728,7 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_LOGOUT")
 -- Registered one by one, in case this client doesn't have one of them
 for _, e in ipairs({ "COMBAT_LOG_MESSAGE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "CVAR_UPDATE",
@@ -772,7 +783,12 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
             char.own = nil
             BT.db = BattleTextForeverDB
         end
+        BT:StartTestSession()
         BT:ApplyColors()
+        return
+    elseif event == "PLAYER_LOGOUT" then
+        BT:TraceTest("SESSION_SAVE")
+        BT:SaveTestDetails()
         return
     elseif event == "PLAYER_LOGIN" then
         -- /btf debug is for one session's bug report (the record isn't kept): left on, it would
@@ -786,6 +802,8 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         BT:HookCombatLog()
         BT:HookLowHealth()
         BT.built = true
+        BT:TraceTest("LOGIN_READY")
+        Print("Playtest " .. BT.TEST_VERSION .. ": automatic trace on; /btf trace to view, /btf debug for detailed combat lines.")
         BT:ApplySettings()
         BT:OnXP()
         -- The game turns the lines off whenever the Combat Log window hides
@@ -866,7 +884,9 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         BT.fightNumber = (BT.fightNumber or 0) + 1
         BT.fight = { start = GetTime(), damage = 0, heal = 0, serial = BT.fightNumber }
         BT.actedInFight = false
+        BT:TraceTest("COMBAT_START")
     elseif event == "PLAYER_REGEN_ENABLED" then
+        BT:TraceTest("COMBAT_END")
         BT.dryActs, BT.dryFrom = 0, nil
         if BT.db.nCombat then BT:Notify(L["-Combat"], BT.TEXT_COLORS.notify) end
         BT:FightSummary()

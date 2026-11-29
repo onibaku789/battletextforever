@@ -307,6 +307,7 @@ end
 function BT:FinishFight(f)
     if not f.closed or f.finished or (f.pending or 0) > 0 then return end
     f.finished = true
+    self:TraceTest("FIGHT_FINAL", f.serial, "damage", f.damage, "heal", f.heal, "seconds", f.secs)
     if f.damage == 0 and f.heal == 0 then return end
     local last = self.lastFight
     if not last or (f.serial and last.serial and f.serial >= last.serial)
@@ -322,6 +323,7 @@ function BT:FightSummary()
     if not f then return end
     f.secs = math.max(1, math.floor(GetTime() - f.start + 0.5))
     f.closed = true
+    self:TraceTest("FIGHT_CLOSE", f.serial, "pending", f.pending or 0)
     self:FinishFight(f)
 end
 
@@ -658,6 +660,7 @@ function BT:ShowCombat(info)
                 self:CountFight("heal", info.amount)
                 self:CountSpell(info.spell or L["Unnamed heal"], info.amount, info.crit, true, spellIcon)
             elseif pet then
+                self:TraceTest("PET_HEAL_LOG", info.amount)
                 -- Pet lines also arrive with My actions: consume just this heal's
                 -- UNIT_COMBAT counterpart, without claiming all incoming heals.
                 self:NoteSelfHeal(info.amount, info.overheal)
@@ -849,6 +852,7 @@ function BT:OnSpellSent(target, spellId)
         end
         if not unit and not ambiguousName then unit = shortUnit end
     end
+    if ambiguousName and not unit then self:TraceTest("HEAL_TARGET_AMBIGUOUS") end
     local mouse = CanHelp("mouseover") and not Flag(UnitIsUnit, "mouseover", "player")
     local friendTargeted = Flag(UnitExists, "target") and CanHelp("target")
     if not unit and not ambiguousName then

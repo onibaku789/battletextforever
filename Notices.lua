@@ -487,6 +487,7 @@ function BT:BuildStartButton()
     -- The click has opened and closed the tab; the game turned the lines off
     -- again when it closed, so turn them back on
     b:SetScript("PostClick", function(_, button)
+        BT:TraceTest("START_CLICK", button)
         if button == "RightButton" then
             BT.startHidden = true
             BT:UpdateStartButton()
@@ -568,6 +569,7 @@ function BT:UpdateStartButton()
     local b = self.startButton
     local show = self.db.enabled and self.startNeeded and not self.started and not self.startHidden or false
     if show == b.wanted then return end
+    self:TraceTest("START_BUTTON", show, "needed", self.startNeeded, "dismissed", self.startHidden)
     if InCombatLockdown() then
         self.startPending = true   -- showing or hiding a secure button waits for combat to end
         return
@@ -607,6 +609,7 @@ function BT:HookCombatLog()
     if not log or self.hooked then return end
     self.hooked = true
     log:HookScript("OnShow", function()
+        BT:TraceTest("LOG_WINDOW_OPEN")
         -- Hide the prompt while startup is attempted, but keep checking until
         -- actual fresh data arrives. A shown window alone can have no filter.
         if not BT.started then
