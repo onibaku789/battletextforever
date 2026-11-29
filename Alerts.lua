@@ -233,7 +233,7 @@ function BT:NoteInterruptCast(spellId)
     if name and self:IsInterruptSpell(name) then self.kick = { id = id, at = GetTime() } end
 end
 
-function BT:OnInterrupted(unit, castGUID, spellId, interruptedBy)
+function BT:OnInterrupted(unit, castGUID, spellId, interruptedBy, castBarID)
     if not self.db.nInterrupts then return end
     unit = Str(unit)
     if not unit or Flag(UnitIsUnit, unit, "player") or Flag(UnitIsUnit, unit, "pet") then return end
@@ -251,13 +251,28 @@ function BT:OnInterrupted(unit, castGUID, spellId, interruptedBy)
         if not (k and now - k.at <= INTERRUPT_TIME and Flag(UnitIsUnit, unit, "target")) then return end
     end
     -- The event comes once for each name the unit has (target, nameplate3): show it once
-    local key = Str(castGUID) or "?"
+    local cast, bar = Str(castGUID), Num(castBarID) or Str(castBarID)
+    local guid = Str(UnitGUID and UnitGUID(unit))
     self.interrupted = self.interrupted or {}
-    for k, at in pairs(self.interrupted) do
-        if now - at > 1 then self.interrupted[k] = nil end
+    local duplicate = false
+    for i = #self.interrupted, 1, -1 do
+        local old = self.interrupted[i]
+        if now - old.at > 1 then
+            table.remove(self.interrupted, i)
+        elseif cast and old.cast then
+            if cast == old.cast then duplicate = true end
+        elseif bar and old.bar == bar then
+            -- A bar ID is a fallback for hidden cast GUIDs, scoped to its unit.
+            local same = guid and old.guid and guid == old.guid
+            if not (guid and old.guid) then same = Flag(UnitIsUnit, unit, old.unit) end
+            if same then duplicate = true end
+        end
     end
-    if self.interrupted[key] then return end
-    self.interrupted[key] = now
+    if duplicate then return end
+    -- Without either identifier there is no evidence two events are one cast.
+    if cast or bar then
+        self.interrupted[#self.interrupted + 1] = { cast = cast, bar = bar, guid = guid, unit = unit, at = now }
+    end
     local kick = self.kick
     self.kick = nil
     local id = Num(spellId)

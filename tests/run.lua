@@ -33,6 +33,7 @@ if scenario == "tests/run_tests.lua" then
         "combat-log-start-confirmation",
         "heal-target-identity",
         "combat-reset-settings",
+        "interrupt-cast-identity",
     }) do
         local regression = os.execute(lua .. " tests/regressions/" .. name .. ".lua")
         if regression ~= 0 and regression ~= true then os.exit(1) end

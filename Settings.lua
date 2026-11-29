@@ -813,7 +813,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     elseif event == "SPELL_UPDATE_COOLDOWN" then
         if BT.cdCast and next(BT.cdCast) then BT:LookCooldowns(true) end
     elseif event == "UNIT_SPELLCAST_INTERRUPTED" then
-        BT:OnInterrupted(a1, a2, a3, a4)
+        BT:OnInterrupted(a1, a2, a3, a4, a5)
     elseif event == "NAME_PLATE_UNIT_REMOVED" then
         BT:RecordDeathEvent(a1)
         BT:CheckKill(a1, GetTime())
