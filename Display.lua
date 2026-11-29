@@ -355,6 +355,9 @@ function BT:SelectArea(a)
         self.nudgeKeys = keys
     end
     if a then for _, edge in ipairs(a.mover.selected) do edge:Show() end end
+    -- This is an unprotected frame: hiding it releases input even in combat,
+    -- when EnableKeyboard and SetPropagateKeyboardInput cannot be changed.
+    if keys then keys:SetShown(a ~= nil) end
     if keys and not InCombatLockdown() then
         if keys.SetPropagateKeyboardInput then pcall(keys.SetPropagateKeyboardInput, keys, true) end
         keys:EnableKeyboard(a ~= nil)
@@ -362,6 +365,7 @@ function BT:SelectArea(a)
 end
 
 function BT:NudgeKey(f, key)
+    if InCombatLockdown() then f:Hide() return end
     local a, d = self.selectedArea, NUDGE[key]
     local use = d and a and not self.db.locked and not InCombatLockdown()
     -- (an arrow is kept from the game while a box is picked; every other key goes on to it)
