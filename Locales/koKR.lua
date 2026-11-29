@@ -142,6 +142,7 @@ L["click %s at the top of your screen (or press %s). It names your bleed ticks a
 L["click %s at the top of your screen. It names your bleed ticks and, in a group, leaves other people's hits out."] = "화면 상단의 %s을(를) 클릭하세요. 출혈의 지속 피해에 기술 이름을 표시하고, 파티에서 다른 사람의 공격을 제외합니다."
 
 -- Settings.lua
+L["settings will change when this fight ends."] = ""
 L["Crit"] = "치명타"
 L["Normal"] = "일반"
 L["that isn't BattleText settings text"] = "BattleText 설정 문자열이 아닙니다"

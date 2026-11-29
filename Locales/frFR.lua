@@ -142,6 +142,7 @@ L["click %s at the top of your screen (or press %s). It names your bleed ticks a
 L["click %s at the top of your screen. It names your bleed ticks and, in a group, leaves other people's hits out."] = ""
 
 -- Settings.lua
+L["settings will change when this fight ends."] = ""
 L["Crit"] = ""
 L["Normal"] = ""
 L["that isn't BattleText settings text"] = ""

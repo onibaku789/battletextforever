@@ -142,6 +142,7 @@ L["click %s at the top of your screen (or press %s). It names your bleed ticks a
 L["click %s at the top of your screen. It names your bleed ticks and, in a group, leaves other people's hits out."] = "点击屏幕顶部的%s。它能标明你流血效果的每一跳，组队时还能排除别人的攻击。"
 
 -- Settings.lua
+L["settings will change when this fight ends."] = ""
 L["Crit"] = "暴击"
 L["Normal"] = "普通"
 L["that isn't BattleText settings text"] = "这不是 BattleText 的设置文本"
