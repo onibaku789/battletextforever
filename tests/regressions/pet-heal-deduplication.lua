@@ -51,6 +51,40 @@ BT:OnUnitCombat("player", "HEAL", "", Secret(124), 2)
 Advance(0.3)
 eq(count()-before, 1, "hidden pet heal counterpart is consumed safely")
 
+local function coveredPetHeal(unitFirst, hidden)
+    Advance(8)
+    BT.fromLog, BT.fromLogAt, BT.selfHeals, BT.coveredHeals = nil, nil, nil, nil
+    BT:ShowCombat({kind="heal", amount=200, toMe=true, srcGUID="Player-other", spell="Other Heal"})
+    BT:OnUnitCombat("player", "HEAL", "", 200, 2)
+    Advance(0.05)
+    local amount = hidden and Secret(120) or 120
+    if unitFirst then BT:OnUnitCombat("player", "HEAL", "", amount, 2) end
+    logged(120)
+    if not unitFirst then BT:OnUnitCombat("player", "HEAL", "", amount, 2) end
+    Advance(0.05)
+    BT:OnUnitCombat("player", "HEAL", "", 111, 2)
+    Advance(0.05)
+    local old = count()
+    BT:OnUnitCombat("player", "HEAL", "", 120, 2)
+    Advance(0.3)
+    eq(count()-old, 1, "an unrelated same-sized heal survives expired coverage")
+    eq(#(BT.selfHeals or {}), 0, "the covered pet heal leaves no outstanding log copy")
+end
+coveredPetHeal(false, false)
+coveredPetHeal(true, false)
+coveredPetHeal(false, true)
+coveredPetHeal(true, true)
+
+Advance(8)
+BT.fromLog, BT.fromLogAt, BT.selfHeals, BT.coveredHeals = nil, nil, nil, nil
+BT:NoteCoveredHeal(120)
+Advance(0.7)
+before = count()
+logged(120)
+BT:OnUnitCombat("player", "HEAL", "", 120, 2)
+Advance(0.3)
+eq(count()-before, 1, "an expired covered event cannot consume a new heal")
+
 eq(#BLOCKED, 0, "no protected action in combat")
 eq(#VIOLATIONS, 0, "no game API violations")
 realPrint("REGRESSION PASSED: pet-heal-deduplication")

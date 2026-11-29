@@ -694,11 +694,29 @@ end
 -- same heal from UNIT_COMBAT isn't shown again, and only that one: someone
 -- else's heal landing at the same moment still shows.
 function BT:NoteSelfHeal(amount, overheal)
+    local n, total = Num(amount), (Num(amount) or 0) + (Num(overheal) or 0)
+    local now, covered = GetTime(), self.coveredHeals
+    if covered then
+        while covered[1] and now - covered[1].time > 0.6 do table.remove(covered, 1) end
+        for i, heal in ipairs(covered) do
+            if n == nil or heal.amount == nil or heal.amount == n or heal.amount == total then
+                table.remove(covered, i)
+                return
+            end
+        end
+    end
     local list = self.selfHeals or {}
     self.selfHeals = list
-    local now = GetTime()
     while list[1] and now - list[1].time > 0.6 do table.remove(list, 1) end
-    list[#list + 1] = { time = now, amount = Num(amount), total = (Num(amount) or 0) + (Num(overheal) or 0) }
+    list[#list + 1] = { time = now, amount = n, total = total }
+end
+
+function BT:NoteCoveredHeal(n)
+    if self:TakeSelfHeal(n) then return end
+    local list, now = self.coveredHeals or {}, GetTime()
+    self.coveredHeals = list
+    while list[1] and now - list[1].time > 0.6 do table.remove(list, 1) end
+    list[#list + 1] = { time = now, amount = n }
 end
 
 function BT:TakeSelfHeal(n)
@@ -1117,7 +1135,10 @@ function BT:OnUnitCombat(unit, action, flag, amount, school)
     elseif action == "HEAL" then
         local at = GetTime()
         self:GraveHealLanded(at, Num(school))   -- (Touch of the Grave's hit on the mob comes with it)
-        if self:LogCovers("heal") then return end
+        if self:LogCovers("heal") then
+            self:NoteCoveredHeal(n)
+            return
+        end
         -- Your own heals on yourself also come from the combat log, with the
         -- spell's name. Wait a moment to see whether this is one of those.
         -- (Even with "Heals you get" off: a heal of yours still counts in the fight.)
