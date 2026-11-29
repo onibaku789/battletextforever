@@ -510,8 +510,9 @@ function BT:UpdateManaSign(hidden)
 end
 
 -- A steady sign just above the notifications ("Low mana", "Stealthed"), made the first time: the crit
--- font and size, in its own color. Returns the sign, and false when no font could be set.
-function BT:StyleSign(sign, area, text, c)
+-- font and size (or path, size, flags of its own: the Stealthed sign's, 1.53.0), in its own color.
+-- Returns the sign, and false when no font could be set.
+function BT:StyleSign(sign, area, text, c, ownPath, ownSize, ownFlags)
     if not sign then
         sign = CreateFrame("Frame", nil, UIParent)
         sign:SetSize(10, 10)
@@ -520,15 +521,15 @@ function BT:StyleSign(sign, area, text, c)
         sign.text:SetPoint("BOTTOM", sign, "BOTTOM", 0, 0)
     end
     if sign.area ~= area then
-        sign.area, sign.up = area, nil
+        sign.area, sign.up, sign.holder = area, nil, nil
         sign:ClearAllPoints()
         sign:SetPoint("BOTTOM", area, "TOP", 0, 6)
     end
-    local size = math.floor(self.db.fontSize * self.db.critScale / 100 + 0.5)
-    local flags = self:OutlineFlags(true)
+    local size = ownSize or math.floor(self.db.fontSize * self.db.critScale / 100 + 0.5)
+    local flags = ownFlags or self:OutlineFlags(true)
     if flags == "SHADOW" then flags = "" end
     -- (the mana sign runs on every change to your mana: the font and text are set only when they change)
-    local path = self:FontPath(true)
+    local path = ownPath or self:FontPath(true)
     if sign.fontPath ~= path or sign.fontSize ~= size or sign.fontFlags ~= flags then
         local fontSet = sign.text:SetFont(path, size, flags)
         if not fontSet and STANDARD_TEXT_FONT then fontSet = sign.text:SetFont(STANDARD_TEXT_FONT, size, flags) end

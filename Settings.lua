@@ -25,6 +25,7 @@ end
 function BT:SetColor(key, r, g, b)
     if r then self.db.colors[key] = { r, g, b } else self.db.colors[key] = nil end
     self:ApplyColors()
+    if key == "stealth" and self.built then self:UpdateStealthSign() end   -- (a sign, not a line: shown now)
 end
 
 function BT:ApplySettings()
@@ -230,7 +231,7 @@ end
 BT.RANGES = {
     fontSize = { 10, 40 }, critScale = { 50, 400 }, scrollTime = { 1, 6 }, height = { 100, 500 },
     tickMerge = { 0, 3 }, minDamage = { 0, 500 }, minHeal = { 0, 500 }, minCrit = { 0, 1000 },
-    lowManaAt = { 10, 60 }, soundVolume = { 10, 100 }, lootQuality = { 0, 4 }, plateX = { -150, 150 }, plateY = { -60, 150 },
+    lowManaAt = { 10, 60 }, soundVolume = { 10, 100 }, stealthSize = { 10, 80 }, lootQuality = { 0, 4 }, plateX = { -150, 150 }, plateY = { -60, 150 },
 }
 for _, area in pairs(BT.AREAS) do
     BT.RANGES[area.prefix .. "Size"] = { 50, 200 }
@@ -241,7 +242,7 @@ end
 function BT:Choices(key)
     local list, field
     if key == "font" then list, field = self.FONTS, "name"
-    elseif key == "critFont" then
+    elseif key == "critFont" or key == "stealthFont" then
         local keys = { [""] = true }
         for _, f in ipairs(self.FONTS) do keys[f.name] = true end
         return keys
@@ -316,6 +317,12 @@ function BT:ReadSettings(text)
                             y = Clamp(math.floor(pos.y + 0.5), { -2000, 2000 }) }
                     end
                 end
+            elseif k == "stealthSpot" then
+                took = {}
+                if type(v.x) == "number" and type(v.y) == "number" then
+                    took = { x = Clamp(math.floor(v.x + 0.5), { -2000, 2000 }),
+                        y = Clamp(math.floor(v.y + 0.5), { -2000, 2000 }) }
+                end
             elseif type(v) == "number" then
                 local range = self.RANGES[k]
                 took = range and Clamp(v, range) or v
@@ -344,8 +351,8 @@ function BT:TakeSettings(t, positionsToo)
             if positionsToo then
                 for name, pos in pairs(v) do db.areas[name].x, db.areas[name].y = pos.x, pos.y end
             end
-        elseif k == "critSpots" then
-            if positionsToo then db.critSpots = v end
+        elseif k == "critSpots" or k == "stealthSpot" then
+            if positionsToo then db[k] = v end
         else
             db[k] = v
         end
@@ -537,7 +544,7 @@ function BT:Test()
         function() self:Notify(L["Killing blow!"], C.combat, { crit = true }) end,
     }
     -- Shown even while BattleText is turned off, and whatever is ticked in the options
-    local LOOKS = { sticky = true, critBox = true, critColor = true, healCritColor = true, inCritColor = true, outCurved = true, inCurved = true, outScrollUp = true, inScrollUp = true,
+    local LOOKS = { sticky = true, critBox = true, critsAbove = true, critColor = true, healCritColor = true, inCritColor = true, outCurved = true, inCurved = true, outScrollUp = true, inScrollUp = true,
         healScrollUp = true, nScrollUp = true, healArea = true, healOver = true, merge = true,
         shortNumbers = true, healWho = true, sizeByHit = true, outSwings = true, iconZoom = true,
         outIcons = true, outNames = true, inIcons = true, inNames = true, healIcons = true, healNames = true, nIcons = true }

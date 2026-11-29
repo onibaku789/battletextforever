@@ -98,9 +98,10 @@ end
 -- The file for a line's font. crit: a crit's, which can have a font of its own (db.critFont).
 -- A font that can't show the game's language gives Default's file; on a Russian game, a font
 -- of the game's with a Cyrillic copy gives the copy.
-function BT:FontPath(crit)
+function BT:FontPath(crit, own)
     local name = self.db.font
     if crit and type(self.db.critFont) == "string" and self.db.critFont ~= "" then name = self.db.critFont end
+    if type(own) == "string" and own ~= "" then name = own end   -- (a font of its own: the Stealthed sign's)
     -- (kept by name until the list changes: every new line asks)
     local cache = self.fontPathCache
     local alphabet = self:Alphabet()
@@ -220,13 +221,14 @@ function BT:BuildCritBox(a)
 end
 
 -- Where an area's crits hold: x, y from the area's top middle (y up). Until one is dragged:
--- where they held before 1.52.0, mid-height in a side area, just above a center one.
+-- just above the area with "Crits above their area" (1.53.0), else where they held before
+-- 1.52.0, mid-height in a side area, just above a center one.
 function BT:CritSpot(a)
     local spot = type(self.db.critSpots) == "table" and self.db.critSpots[a.key]
     if type(spot) == "table" and type(spot.x) == "number" and type(spot.y) == "number" then
         return spot.x, spot.y
     end
-    if a.def.dir == 0 then return 0, 30 end
+    if a.def.dir == 0 or self.db.critsAbove then return 0, 30 end
     return 0, -math.floor(self:AreaHeight(a) / 2)
 end
 
@@ -366,6 +368,14 @@ function BT:NudgeKey(f, key)
     if f.SetPropagateKeyboardInput and not InCombatLockdown() then pcall(f.SetPropagateKeyboardInput, f, not use) end
     if not use then return end
     local step = (IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1
+    if a.isStealth then
+        local x, y = self:StealthSpotXY()
+        if x then
+            self.db.stealthSpot = { x = x + d[1] * step, y = y + d[2] * step }
+            self:PlaceStealthSign()
+        end
+        return
+    end
     if a.isCrit then
         local x, y = self:CritSpot(a.area)
         if type(self.db.critSpots) ~= "table" then self.db.critSpots = {} end
@@ -395,6 +405,7 @@ function BT:ResetPositions()
         self.db.areas[key].x, self.db.areas[key].y = pos.x, pos.y
     end
     self.db.critSpots = {}
+    self.db.stealthSpot = {}
     self:ApplyAreas()
 end
 
@@ -788,7 +799,9 @@ function BT:Emit(areaKey, text, color, opts)
     -- it lines up with them instead.)
     -- (in its crit box: the middle of the box, whatever side the lines are on)
     o.inBox = o.sticky and self.db.critBox and true or false
-    o.besideLines = o.sticky and not o.inBox and a.def.dir ~= 0 and o.inward == a.def.dir or false
+    -- (above the area, 1.53.0: clear of the scrolling lines, so it lines up with them)
+    o.besideLines = o.sticky and not o.inBox and not self.db.critsAbove and a.def.dir ~= 0
+        and o.inward == a.def.dir or false
     if o.inBox then
         anchor, o.edgeX = "CENTER", 0
     elseif o.besideLines then
@@ -974,8 +987,10 @@ function BT:FreeSpot(a, o, now)
 end
 
 -- Where a crit that holds sits (x, y from the area's top middle): in its crit box, the lowest
--- in the box's middle and the next ones above it; else above a center area, or mid-height in
--- a side one, beside the scrolling lines when they start on the edge nearest the middle.
+-- in the box's middle and the next ones above it; else above a center area (and above a side
+-- one with "Crits above their area", 1.53.0: the lines scroll down from its top, so the crits
+-- sit clear of them), or mid-height in a side one, beside the scrolling lines when they start on
+-- the edge nearest the middle.
 function BT:HeldSpot(a, o, h)
     local up = o.slot * (o.size + 4)
     if o.inBox then
@@ -983,6 +998,7 @@ function BT:HeldSpot(a, o, h)
         return x, y + up
     end
     if a.def.dir == 0 then return 0, o.size + up end          -- above the notifications
+    if self.db.critsAbove then return 0, o.size + up end       -- above a side area, lined up with its lines
     return o.besideLines and -a.def.dir * 14 or 0, -h / 2 + up
 end
 

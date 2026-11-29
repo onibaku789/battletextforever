@@ -483,6 +483,10 @@ local function BuildMotion(p)
         .. "its crit box along. Needs Crits stay in place."], function() return BT.db.sticky end)
     Slider(crits, L["Crit size"], 12, -64, "critScale", { suffix = "%", step = 10,
         tip = L["Crits, as a percent of the text size."] })
+    Setting(crits, L["Crits above their area"], COL2, -66, "critsAbove",
+        L["Crits that stay in place hold just above their area, clear of the lines scrolling through it. "
+        .. "Off: halfway down a side area, beside its lines. A crit box you've moved stays where you put it. "
+        .. "Needs Crits stay in place."], function() return BT.db.sticky end)
     CardNote(crits, L["With \"Move the text areas\" on, each area's crit box shows where its crits hold: drag it "
         .. "anywhere. Reset positions puts them back."], -112)
 end
@@ -612,6 +616,10 @@ local function QualityName(k)
     return "|cff" .. (QUALITY_HEX[k] or "ffffff") .. word .. "+|r"
 end
 
+local STEALTH_TIP = L["A steady \"Stealthed\" while you're in stealth or prowling (Stealth, Prowl, Shadowmeld), "
+    .. "so you always know. It goes as you come out. Style beside it: its font, size and color. To put it "
+    .. "anywhere, turn on \"Move the text areas\" (General) and drag its box."]
+
 local function BuildNotifications(p, refs)
     local card = Card(p, L["Show"], 0, 0, PAGE_W, 284)
     Setting(card, L["Combat"], 12, -30, "nCombat", L["+Combat and -Combat as you enter and leave a fight."])
@@ -665,9 +673,14 @@ local function BuildNotifications(p, refs)
     Setting(extras, L["Interrupts"], COL2, -212, "nInterrupts",
         L["\"Interrupted Frostbolt\" when you or your pet stop an enemy's cast. If the game hides who stopped it, "
         .. "BattleText goes by your interrupt (Kick, Pummel, Counterspell...) landing just as your target's cast stopped."])
-    Setting(extras, L["Stealthed"], COL2, -264, "nStealth",
-        L["A steady \"Stealthed\" above the notifications while you're in stealth or prowling (Stealth, Prowl, "
-        .. "Shadowmeld), so you always know. It goes as you come out."])
+    local stealth = Setting(extras, L["Stealthed"], COL2, -264, "nStealth", STEALTH_TIP)
+    -- (its look, in a small window of its own: the page has no room for it, 1.53.0)
+    local sx = AfterLabel(stealth, COL2, COL2 + 118, COL2 + 244, 80)
+    local style = FlatButton(extras, L["Style"], 80, 18)
+    style:SetPoint("TOPLEFT", sx, -262)
+    style:SetScript("OnClick", function() BT:OpenStealthStyle() end)
+    T.Tooltip(style, L["Stealthed"], L["The sign's font, size and color, and how to put it anywhere."])
+    refs.stealthStyleButton = style
     Setting(extras, L["Icons"], 12, -264, "nIcons",
         L["Shows the icon beside loot, skill ups, seals, buffs, ability alerts, cooldowns, interrupts and dispels."],
         Either("nLoot", "nSkill", "nSeals", "nBuffs", "nAlerts", "nDispels", "nCooldowns", "nInterrupts"))
@@ -1037,6 +1050,45 @@ local function Popup(name, w, h)
     close:SetPoint("RIGHT", -8, 0)
     close:SetScript("OnClick", function() f:Hide() end)
     f.header, f.close = header, close
+    return f
+end
+
+-- The "Stealthed" sign's look (Notifications -> Style; GitHub #51: "smaller, in Avant Garde,
+-- colored for my druid, right over my unit frame"). Its place is its box, with the text areas.
+local STYLE_CARD_H = 170
+function BT:OpenStealthStyle()
+    local f = self.stealthStyle
+    if not f then
+        f = Popup("BattleTextForeverStealthStyle", PAGE_W + 24, COPY_HEADER + 12 + STYLE_CARD_H + 12)
+        f.title:SetText(L["Stealthed sign"])
+        local card = Card(f, L["Style"], 12, -(COPY_HEADER + 12), PAGE_W, STYLE_CARD_H)
+        local on = function() return BT.db.nStealth end
+        local fontLabel = T.RowLabel(card, L["Font"], 12, -30)
+        local dropX = math.max(DROP_X, 12 + TextWidth(fontLabel) + 12)
+        local fontKeys = { "" }
+        for _, name in ipairs(BT:FontNames()) do fontKeys[#fontKeys + 1] = name end
+        f.fontDropdown = Dropdown(card, dropX, -30, 220, fontKeys, function(k)
+                if k == "" then return L["Same as crits"] end
+                k = BT:FontShown(k)
+                return k == "Default" and L["Default"] or k
+            end, "stealthFont", function(name)
+                BT.db.stealthFont = name
+                BT:UpdateStealthSign()
+            end, L["The sign's letters. Same as crits: the crit font on the Text tab."], on)
+        f.fontDropdown.menuScroll = 20 * 12
+        Slider(card, L["Size"], 12, -64, "stealthSize", { suffix = L[" px"], enabledIf = on,
+            tip = L["How big the sign is. It doesn't change with the text or crit size."] })
+        local color = Swatch(card, L["Color"], COL2, -68, "stealth")
+        T.Tooltip(color, L["Color"], L["Click to pick a color. Not used while Class color is on."])
+        Setting(card, L["Class color"], COL2, -94, "stealthClassColor",
+            L["The sign in your class's color (a druid's orange, a rogue's yellow) instead of the color beside it."], on)
+        CardNote(card, L["To put it anywhere, like over your unit frame: turn on \"Move the text areas\" (General) "
+            .. "and drag the Stealthed box, or click it and use the arrow keys. Until it's moved, it sits just above "
+            .. "the notifications. Reset positions puts it back there."], -124)
+        self.stealthStyle = f
+    end
+    self:RefreshConfig()
+    f:Show()
     return f
 end
 

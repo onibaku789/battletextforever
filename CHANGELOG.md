@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.0
+
+- **The "Stealthed" sign can go anywhere, in its own look.** Turn on "Move the text areas" (General tab) and the sign shows in a **Stealthed** box, even out of stealth. Drag it anywhere, for example over your unit frame, or click it and nudge it with the arrow keys. Reset positions puts it back above the notifications. The new **Style** button beside Stealthed on the Notifications tab opens a small window with its **font**, **size**, **color** and a **Class color** switch, so it can be small and in your class's color. (GitHub #51, thanks to nedempst.)
+- **Crit size no longer changes the Stealthed sign.** The sign used the crit size, so moving the Crit size slider resized it while it showed. It has its own size now, starting at the size it had before.
+- **Crits can sit above their area.** New on the Motion tab, in the Crits card: **Crits above their area**. Crits that stay in place then hold just above the area, clear of the lines scrolling through it, instead of halfway down beside them. It's on for new installs. If you already use BattleText, your crits stay where they were until you turn it on.
+
 ## 1.52.0
 
 - **Crits can go anywhere.** New on the Motion tab, in the new **Crits** card: turn on **Crits in their own box**. Then turn on "Move the text areas" (General tab) and each area shows a small crit box ("Outgoing crits", "Incoming crits"...). Drag it wherever you want that area's crits to hold, even onto your unit frame, or click it and nudge it with the arrow keys (Shift moves 10). Moving an area takes its crit box along, and Reset positions puts them back. It's off by default, so nothing moves until you turn it on. (GitHub #51, thanks to nedempst.)

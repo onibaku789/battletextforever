@@ -39,7 +39,7 @@ function M:SetHeight(h) self.__h = h end
 function M:SetColorTexture(r, g, b, a) self.__color = { r, g, b, a or 1 } end
 function M:SetTextColor(r, g, b) self.__tcolor = { r, g, b } end
 function M:SetJustifyH(j) self.__justify = j end
-function M:SetFont(_, size) self.__fsize = size end
+function M:SetFont(_, size) self.__fsize = size return true end
 function M:SetFontObject(f) self.__font = f and f.__name end
 function M:SetScrollChild(ch)
     ch.__pts = { { p = "TOPLEFT", rel = self, rp = "TOPLEFT", x = 0, y = 0 } }
@@ -253,9 +253,11 @@ Dump("combat", UIParent)
 Advance(8)
 BT.started = nil
 BT:UpdateStartButton()
+BT.db.nStealth = true   -- (its box shows too while unlocked)
 BT:SetLocked(false)
 Dump("unlocked", UIParent)
 BT:SetLocked(true)
+BT.db.nStealth = false
 BT.started = true
 BT:UpdateStartButton()
 
@@ -278,6 +280,8 @@ BT.config:ShowTab("notify")
 Dump("options-notify", BT.config)
 BT.config:ShowTab("layout")
 Dump("options-layout", BT.config)
+Dump("stealth-style", BT:OpenStealthStyle())
+BT.stealthStyle:Hide()
 BT.config:ShowTab("spells")
 BT.config.spellBox:SetText("Spiked Shell Band")
 BT.config.spellAdd.__scripts.OnClick(BT.config.spellAdd)

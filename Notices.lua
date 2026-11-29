@@ -3,6 +3,7 @@
 
 local ADDON, ns = ...
 local S = ns.S
+local DEFAULTS = S.DEFAULTS
 local BT, T, L, Print, IsSecret, Num = S.BT, S.T, S.L, S.Print, S.IsSecret, S.Num
 local Str, IsEnglish, Commas, PERIODIC_SPELLS, NEXT_SWING_SPELLS, SHIELD_SPELLS = S.Str, S.IsEnglish, S.Commas, S.PERIODIC_SPELLS, S.NEXT_SWING_SPELLS, S.SHIELD_SPELLS
 local SEAL_SPELLS, JUDGEMENT, SELF_BUFFS, FLIGHT_SPELLS, HAWK_SPELL, RANGED_SPELLS = S.SEAL_SPELLS, S.JUDGEMENT, S.SELF_BUFFS, S.FLIGHT_SPELLS, S.HAWK_SPELL, S.RANGED_SPELLS
@@ -16,10 +17,12 @@ function BT:Notify(text, color, opts)
     self:Emit(self:Area("Notify"), text, color or self.TEXT_COLORS.notify, opts)
 end
 
--- Stealthed: a steady "Stealthed" just above the notifications while you're in stealth (a rogue's
--- Stealth, a druid's Prowl, Shadowmeld), until you come out (a player's ask, GitHub #51). The game
--- says it with IsStealthed and UPDATE_STEALTH, neither hidden from addons on Forever. It sits above
--- the "Low mana" sign when that one shows.
+-- Stealthed: a steady "Stealthed" while you're in stealth (a rogue's Stealth, a druid's Prowl,
+-- Shadowmeld), until you come out (a player's ask, GitHub #51). The game says it with IsStealthed
+-- and UPDATE_STEALTH, neither hidden from addons on Forever. Until it's moved it sits just above the
+-- notifications (above the "Low mana" sign when that one shows). Since 1.53.0 (GitHub #51 again) it
+-- has its own font, size and color (or your class's), and a box of its own to drag anywhere, like
+-- over your unit frame: with "Move the text areas" on, the box shows with the sign in it.
 function BT:UpdateStealthSign()
     local sign = self.stealthSign
     local area = self.areas and self.areas[self:Area("Notify")]
@@ -28,34 +31,160 @@ function BT:UpdateStealthSign()
         local ok, v = pcall(IsStealthed)
         on = ok and not IsSecret(v) and v == true
     end
-    local show = on and area and self.db.nStealth and self.db.enabled
+    local wanted = area and self.db.nStealth and self.db.enabled and true or false
+    local unlocked = wanted and not self.db.locked
+    local show = wanted and (on or unlocked)   -- (unlocked: in its box, to place it and see its look)
     if self.db.debug and on ~= self.stealthOn then
         self:Record(("STEALTH %s"):format(on and "on" or "off"))
     end
     self.stealthOn = on
+    local holder = (wanted or self.stealthHolder) and self:StealthHolder()
+    if holder then
+        holder.box:SetShown(unlocked)
+        if not unlocked and self.selectedArea == holder.box then self:SelectArea(nil) end
+    end
     if not show then
         if sign then sign:Hide() end
         return
     end
     local styled
-    sign, styled = self:StyleSign(sign, area, L["Stealthed"], self.TEXT_COLORS.notify)
+    sign, styled = self:StyleSign(sign, area, L["Stealthed"], self:StealthColor(), self:StealthLook())
     self.stealthSign = sign
     if not styled then return end
     sign:Show()
     self:PlaceStealthSign()
 end
 
--- Just above the notifications, or above the "Low mana" sign while that one shows
+-- The sign's font path, size and outline (Stealthed tab). Its own size since 1.53.0: it took the
+-- crit size, so the Crit size slider resized it (GitHub #51).
+function BT:StealthLook()
+    local db = self.db
+    local size = Num(db.stealthSize) or DEFAULTS.stealthSize
+    local range = self.RANGES and self.RANGES.stealthSize
+    if range then size = math.max(range[1], math.min(range[2], size)) end
+    return self:FontPath(true, db.stealthFont), math.floor(size + 0.5), self:OutlineFlags(true)
+end
+
+-- Its color: its own, or your class's ("Class color")
+function BT:StealthColor()
+    if self.db.stealthClassColor and UnitClass then
+        local ok, _, class = pcall(UnitClass, "player")
+        -- (UnitClass is SecretWhenUnitIdentityRestricted: the class read once is kept)
+        if ok and not IsSecret(class) and type(class) == "string" then self.playerClass = class end
+        class = self.playerClass
+        if class then
+            local cc
+            if C_ClassColor and C_ClassColor.GetClassColor then
+                local okC, c = pcall(C_ClassColor.GetClassColor, class)
+                if okC and type(c) == "table" then cc = c end
+            end
+            cc = cc or (type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[class])
+            if type(cc) == "table" and Num(cc.r) and Num(cc.g) and Num(cc.b) then return { cc.r, cc.g, cc.b } end
+        end
+    end
+    return self.TEXT_COLORS.stealth
+end
+
+-- Where it was put (x, y of its middle from the screen's middle), or nil: the usual spot
+function BT:StealthSpot()
+    local spot = self.db.stealthSpot
+    if type(spot) == "table" and type(spot.x) == "number" and type(spot.y) == "number" then return spot end
+end
+
+-- Where its middle is now, from the screen's middle (for the arrow keys)
+function BT:StealthSpotXY()
+    local spot = self:StealthSpot()
+    if spot then return spot.x, spot.y end
+    local h = self.stealthHolder
+    if not h then return nil end
+    local cx, cy = h:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    cx, cy, ux, uy = Num(cx), Num(cy), Num(ux), Num(uy)
+    if not (cx and cy and ux and uy) then return nil end
+    return math.floor(cx - ux + 0.5), math.floor(cy - uy + 0.5)
+end
+
+-- The frame the sign hangs from, and its box (shown while the areas are unlocked): drag the box,
+-- or click it and use the arrow keys (SelectArea, NudgeKey)
+function BT:StealthHolder()
+    local h = self.stealthHolder
+    if h then return h end
+    h = CreateFrame("Frame", nil, UIParent)
+    h:SetSize(120, 30)
+    h:SetMovable(true)
+    h:SetClampedToScreen(true)
+    local box = CreateFrame("Frame", nil, h)
+    box:SetFrameStrata("MEDIUM")   -- (under the sign, which is HIGH)
+    box:SetPoint("TOPLEFT", h, "TOPLEFT", -8, 22)
+    box:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 8, -4)
+    T.Panel(box, 0.6)
+    box.header = CreateFrame("Frame", nil, box)
+    box.header:SetPoint("TOPLEFT")
+    box.header:SetPoint("TOPRIGHT")
+    box.header:SetHeight(18)
+    T.HeaderStrip(box.header, L["Stealthed"])
+    box:EnableMouse(true)
+    box:RegisterForDrag("LeftButton")
+    box:SetScript("OnDragStart", function() h:StartMoving() end)
+    box:SetScript("OnDragStop", function()
+        h:StopMovingOrSizing()
+        BT:SaveStealthSpot()
+    end)
+    box.selected = T.Border(box, T.C.gold)
+    for _, edge in ipairs(box.selected) do edge:Hide() end
+    box:SetScript("OnMouseDown", function() BT:SelectArea(box) end)
+    box:Hide()
+    box.mover, box.isStealth = box, true   -- (SelectArea shows a picked box's gold edge on its mover)
+    h.box = box
+    self.stealthHolder = h
+    return h
+end
+
+function BT:SaveStealthSpot()
+    local h = self.stealthHolder
+    if not h then return end
+    local cx, cy = h:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    cx, cy, ux, uy = Num(cx), Num(cy), Num(ux), Num(uy)
+    if cx and cy and ux and uy then
+        self.db.stealthSpot = { x = math.floor(cx - ux + 0.5), y = math.floor(cy - uy + 0.5) }
+    end
+    h.placed = nil
+    self:PlaceStealthSign()
+end
+
+-- Where it was put; else just above the notifications, or above the "Low mana" sign while that
+-- one shows. The sign's bottom sits on its holder's bottom.
 function BT:PlaceStealthSign()
-    local sign = self.stealthSign
-    if not sign or not sign.area then return end
-    local below = self.manaSign
-    local up = 6
-    if below and below:IsShown() and below.area == sign.area then up = up + (below.fontSize or 0) + 4 end
-    if sign.up == up then return end
-    sign.up = up
-    sign:ClearAllPoints()
-    sign:SetPoint("BOTTOM", sign.area, "TOP", 0, up)
+    local sign, h = self.stealthSign, self.stealthHolder
+    if not sign or not sign.area or not h then return end
+    local spot = self:StealthSpot()
+    local place
+    if spot then
+        place = spot.x .. "," .. spot.y
+    else
+        local below = self.manaSign
+        local up = 6
+        if below and below:IsShown() and below.area == sign.area then up = up + (below.fontSize or 0) + 4 end
+        sign.up = up
+        place = tostring(sign.area) .. up
+    end
+    local w = sign.text.GetStringWidth and Num(sign.text:GetStringWidth()) or 0
+    h:SetSize(math.max(100, math.ceil(w) + 12), (sign.fontSize or 20) + 4)
+    if h.placed ~= place then
+        h.placed = place
+        h:ClearAllPoints()
+        if spot then
+            h:SetPoint("CENTER", UIParent, "CENTER", spot.x, spot.y)
+        else
+            h:SetPoint("BOTTOM", sign.area, "TOP", 0, sign.up)
+        end
+    end
+    if sign.holder ~= h then
+        sign.holder = h
+        sign:ClearAllPoints()
+        sign:SetPoint("BOTTOM", h, "BOTTOM", 0, 0)
+    end
 end
 
 function BT:OnXP()

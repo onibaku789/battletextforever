@@ -268,6 +268,10 @@ local loadedLine = false
 for _, line in ipairs(LOG) do if line:find("loaded. Type /btf", 1, true) then loadedLine = true end end
 assert(loadedLine, "the login message is in chat")
 assertEq(BT.areas.outgoing.mover:IsShown(), false, "areas are locked by default")
+-- A new install holds crits above their area (1.53.0). The tests below were written for crits
+-- beside the lines, as every save from before 1.53.0 keeps; "crits above their area" checks the rest.
+assertEq(BT.db.critsAbove, true, "a new install: crits above their area")
+BT.db.critsAbove = false
 for _, name in ipairs(bindingNames) do
     local button = name:match("^CLICK (%S+):LeftButton$")
     if button then assert(_G[button] and _G[button].__protected, "the keybinding's button exists and is secure: " .. button) end
@@ -874,16 +878,19 @@ STATE.stealthed = true
 fire("UPDATE_STEALTH")
 assert(hush:IsShown(), "back as you go in again")
 -- Above the "Low mana" sign while that one shows (a prowling druid whose mana the game hides)
-local function upBy(f) return f.__point == "BOTTOM" and f.__pos[2] or nil end
-assertEq(upBy(hush), 6, "just above the notifications")
+-- (the sign sits on its holder, which is placed: 1.53.0)
+local holder = BT.stealthHolder
+assertEq(hush.__rel == holder and hush.__point == "BOTTOM" and hush.__pos[2], 0, "the sign sits on its holder")
+local function upBy() return holder.__rel == BT.areas.notify and holder.__point == "BOTTOM" and holder.__pos[2] or nil end
+assertEq(upBy(), 6, "just above the notifications")
 STATE.mana, STATE.manaHidden = 100, true
 fire("UNIT_POWER_UPDATE", "player", "MANA")
 assert(BT.manaSign:IsShown(), "low mana sign too")
-assertEq(upBy(hush), 6 + BT.manaSign.fontSize + 4, "stealth sits above it")
+assertEq(upBy(), 6 + BT.manaSign.fontSize + 4, "stealth sits above it")
 STATE.mana, STATE.manaHidden = 1000, nil
 fire("UNIT_POWER_UPDATE", "player", "MANA")
 assert(not BT.manaSign:IsShown(), "mana back")
-assertEq(upBy(hush), 6, "stealth moves back down")
+assertEq(upBy(), 6, "stealth moves back down")
 BT.db.enabled = false
 BT:ApplyAreas()
 assert(not hush:IsShown(), "nothing while BattleText is turned off")
@@ -892,6 +899,110 @@ STATE.stealthed = false
 fire("UPDATE_STEALTH")
 BT.db.nStealth = false
 BT:ApplyAreas()
+end
+-- The Stealthed sign's own look and place (1.53.0, GitHub #51: "smaller, in Avant Garde, colored
+-- for my druid, right over my unit frame"; and Crit size changed it while it showed)
+step("stealthed sign: its own font, size, color and place")
+do
+    STATE.stealthed = true
+    BT.db.nStealth = true
+    BT:ApplyAreas()
+    local hush, holder = BT.stealthSign, BT.stealthHolder
+    assertEq(hush.fontSize, 30, "its own size, as big as it was (20 at 150%)")
+    assertEq(hush.text.__font[1], BT:FontPath(true), "the crits' font to start with")
+    -- the bug: Crit size (the slider calls ApplyAreas) resized it while it showed
+    BT.db.critScale = 300
+    BT:ApplyAreas()
+    assertEq(hush.text.__font[2], 30, "Crit size leaves it alone")
+    BT.db.fontSize = 30
+    BT:ApplyAreas()
+    assertEq(hush.text.__font[2], 30, "and so does Text size")
+    BT.db.critScale, BT.db.fontSize = 150, 20
+    BT.db.stealthSize = 14
+    BT:ApplyAreas()
+    assertEq(hush.text.__font[2], 14, "its own size")
+    BT.db.stealthSize = 500
+    BT:ApplyAreas()
+    assertEq(hush.text.__font[2], 80, "kept in its range")
+    BT.db.stealthSize = 14
+    BT.db.stealthFont = "Bangers"
+    BT:UpdateStealthSign()
+    assertEq(hush.text.__font[1], BT:FontPath(false, "Bangers"), "its own font")
+    assert(hush.text.__font[1] ~= BT:FontPath(true), "not the crits'")
+    -- color: its own, or the class's
+    assertEq(table.concat(hush.text.__color, ","), table.concat(BT.TEXT_COLORS.stealth, ","), "its own color")
+    BT:SetColor("stealth", 0.1, 0.2, 0.3)
+    assertEq(table.concat(hush.text.__color, ","), "0.1,0.2,0.3", "a picked color shows at once")
+    local oldCC, oldRCC = C_ClassColor, RAID_CLASS_COLORS
+    C_ClassColor = { GetClassColor = function(class)
+        if class == "DRUID" then return { r = 1, g = 0.49, b = 0.04 } end
+    end }
+    BT.db.stealthClassColor = true
+    BT:ApplyAreas()
+    assertEq(table.concat(hush.text.__color, ","), "1,0.49,0.04", "a druid's orange")
+    C_ClassColor = nil
+    RAID_CLASS_COLORS = { DRUID = { r = 0.9, g = 0.5, b = 0.1 } }
+    BT:ApplyAreas()
+    assertEq(table.concat(hush.text.__color, ","), "0.9,0.5,0.1", "or from the game's class colors table")
+    RAID_CLASS_COLORS = nil
+    BT:ApplyAreas()
+    assertEq(table.concat(hush.text.__color, ","), "0.1,0.2,0.3", "no class color known: its own")
+    C_ClassColor, RAID_CLASS_COLORS = oldCC, oldRCC
+    BT.db.stealthClassColor = false
+    BT:SetColor("stealth")
+    -- unlocked: its box shows, with the sign in it even out of stealth, to place and style it
+    STATE.stealthed = false
+    fire("UPDATE_STEALTH")
+    assertEq(hush:IsShown() or holder.box:IsShown(), false, "locked and out of stealth: nothing")
+    SlashCmdList.BATTLETEXTFOREVER("unlock")
+    assertEq(holder.box:IsShown() and hush:IsShown(), true, "unlocked: its box, with the sign in it")
+    -- dragged: its middle is kept from the screen's middle, wherever the notifications are
+    holder.GetCenter = function() return 700, 200 end
+    holder.box.__scripts.OnDragStart(holder.box)
+    assertEq(holder.__moving, true, "the box drags the sign")
+    holder.box.__scripts.OnDragStop(holder.box)
+    holder.GetCenter = nil
+    local ux, uy = UIParent:GetCenter()
+    assertEq(BT.db.stealthSpot.x .. "," .. BT.db.stealthSpot.y, (700 - ux) .. "," .. (200 - uy), "where it was dropped")
+    assertEq(holder.__rel == UIParent and holder.__point .. " " .. holder.__pos[1] .. "," .. holder.__pos[2],
+        "CENTER " .. (700 - ux) .. "," .. (200 - uy), "placed there")
+    -- moved, it no longer moves up for the "Low mana" sign
+    STATE.mana, STATE.manaHidden = 100, true
+    fire("UNIT_POWER_UPDATE", "player", "MANA")
+    assertEq(holder.__rel == UIParent and holder.__pos[2], 200 - uy, "the mana sign doesn't push a moved one")
+    STATE.mana, STATE.manaHidden = 1000, nil
+    fire("UNIT_POWER_UPDATE", "player", "MANA")
+    -- a click picks it; the arrow keys nudge it
+    holder.box.__scripts.OnMouseDown(holder.box, "LeftButton")
+    assertEq(BT.selectedArea == holder.box and holder.box.selected[1]:IsShown(), true, "picked, with a gold edge")
+    local keys = BT.nudgeKeys
+    keys.__scripts.OnKeyDown(keys, "RIGHT")
+    STATE.shift = true
+    keys.__scripts.OnKeyDown(keys, "DOWN")
+    STATE.shift = nil
+    assertEq(BT.db.stealthSpot.x .. "," .. BT.db.stealthSpot.y, (700 - ux + 1) .. "," .. (200 - uy - 10), "nudged")
+    assertEq(holder.__pos[1] .. "," .. holder.__pos[2], (700 - ux + 1) .. "," .. (200 - uy - 10), "and moved")
+    -- shared settings: its place goes only with positions, and is checked when read
+    local t = BT:ReadSettings(BT:ExportSettings())
+    assertEq(t.stealthSpot.x .. " " .. t.stealthSize .. " " .. t.stealthFont, (700 - ux + 1) .. " 14 Bangers", "shared")
+    local bad = BT:ReadSettings("BTF1:" .. BT.Serialize({ stealthSpot = { x = 9000, y = 3 }, stealthFont = "Nope", stealthSize = 2 }))
+    assertEq(bad.stealthSpot.x .. " " .. tostring(bad.stealthFont) .. " " .. bad.stealthSize, "2000 nil 10", "checked when read")
+    BT:TakeSettings({ stealthSpot = { x = 1, y = 2 } }, false)
+    assertEq(BT.db.stealthSpot.x, 700 - ux + 1, "not taken without positions")
+    -- locking lets go and hides the box; in stealth the sign stays where it was put
+    SlashCmdList.BATTLETEXTFOREVER("lock")
+    assertEq(BT.selectedArea == nil and holder.box:IsShown() or hush:IsShown(), false, "locked: box and sign gone")
+    STATE.stealthed = true
+    fire("UPDATE_STEALTH")
+    assertEq(hush:IsShown() and holder.__rel == UIParent, true, "in stealth: shown where it was put")
+    -- Reset positions: back above the notifications
+    SlashCmdList.BATTLETEXTFOREVER("reset")
+    assertEq(next(BT.db.stealthSpot), nil, "reset")
+    assertEq(holder.__rel == BT.areas.notify and holder.__point .. " " .. holder.__pos[2], "BOTTOM 6", "back above the notifications")
+    STATE.stealthed = false
+    fire("UPDATE_STEALTH")
+    BT.db.nStealth, BT.db.stealthFont, BT.db.stealthSize = false, "", 30
+    BT:ApplyAreas()
 end
 -- Picking a sound plays it
 heard = #STATE.sounds
@@ -5223,7 +5334,7 @@ for _, f in ipairs(ALL_FRAMES) do
         end
     end
 end
-assertEq(switches, 68, "the switches are there")
+assertEq(switches, 69, "the switches are there")
 -- A switch's label is part of it: its click area stretches over the text
 for _, f in ipairs(ALL_FRAMES) do
     if f.isSwitch and f.key and inWindow(f) then
@@ -5346,7 +5457,7 @@ for _, f in ipairs(ALL_FRAMES) do
                 scrollTime = "time on screen", height = "area height", minDamage = "hide hits below", minHeal = "hide heals below",
                 outSize = "size", inSize = "size", healSize = "size", nSize = "size",
                 outAlpha = "opacity", inAlpha = "opacity", healAlpha = "opacity", nAlpha = "opacity",
-                tickMerge = "ticks and area hits", minCrit = "smallest crit", lowManaAt = "low mana at", plateX = "left and right", plateY = "up and down", soundVolume = "sound volume" })[moved[1]], 1, true),
+                tickMerge = "ticks and area hits", minCrit = "smallest crit", lowManaAt = "low mana at", plateX = "left and right", plateY = "up and down", soundVolume = "sound volume", stealthSize = "size" })[moved[1]], 1, true),
                 "slider label matches its setting: " .. tostring(f.label) .. " -> " .. moved[1])
             f.__scripts.OnValueChanged(f, snapshot[moved[1]])
         end
@@ -5355,6 +5466,34 @@ end
 assertEq(sliders, 20, "twenty sliders: twelve, and each area's size and opacity")
 for k, v in pairs(before) do
     if type(v) ~= "table" then assertEq(BT.db[k], v, "setting unchanged after the sliders: " .. k) end
+end
+-- The Stealthed sign's look: Notifications -> Style opens a small window (1.53.0, Tyler picked B of 4)
+do
+    local b = BT.config.stealthStyleButton
+    assert(b, "a Style button beside Stealthed")
+    b.__scripts.OnClick(b)
+    local f = BT.stealthStyle
+    assertEq(f and f:IsShown(), true, "it opens the sign's style window")
+    local was = { BT.db.stealthSize, BT.db.stealthFont, BT.db.stealthClassColor }
+    local seen = {}
+    for _, w in ipairs(ALL_FRAMES) do
+        local p = w
+        while p and p ~= f do p = p.__parent or (p.GetParent and p:GetParent()) end
+        if p == f and w.key then seen[w.key] = w end
+    end
+    assert(seen.stealthSize and seen.stealthFont and seen.stealthClassColor and seen.stealth,
+        "size, font, class color and color are in it")
+    local s = seen.stealthSize
+    s.__scripts.OnValueChanged(s, 18)
+    assertEq(BT.db.stealthSize, 18, "the size slider sets the sign's size")
+    local sw = seen.stealthClassColor
+    BT.db.nStealth = true
+    BT:RefreshConfig()
+    sw.__scripts.OnClick(sw)
+    assertEq(BT.db.stealthClassColor, not was[3], "the class color switch")
+    BT.db.stealthSize, BT.db.stealthFont, BT.db.stealthClassColor, BT.db.nStealth = was[1], was[2], was[3], false
+    BT:ApplySettings()
+    f:Hide()
 end
 -- Fonts: every one in the list is a file that ships (or one of the game's own)
 local bundled = 0
@@ -10468,6 +10607,45 @@ step("crit colors for heals and crits on you")
     BT.db.inCritColor = false
     BT.db.healNames, BT.db.healIcons = namesWere, iconsWere
     STATE.who.target = nil
+    clear()
+end)()
+
+-- "Crits above their area" (1.53.0, GitHub #51): on for a new install, off for a save from before
+step("crits above their area")
+;(function()
+    local old = { font = "Default", areas = { outgoing = { x = 305, y = 20 } }, edgeAlign = true }
+    BT:MoveOldSettings(old)
+    assertEq(old.critsAbove, false, "a save from before keeps its crits where they were")
+    local mine = { critsAbove = true }
+    BT:MoveOldSettings(mine)
+    assertEq(mine.critsAbove, true, "a save that has it keeps it")
+    local fresh = {}
+    BT:MoveOldSettings(fresh)
+    assertEq(fresh.critsAbove == nil and BT.DEFAULTS.critsAbove, true, "a new install: above (from the defaults)")
+    BT.db.critsAbove = true
+    local a = BT.areas.outgoing
+    clear()
+    log(hit("Claw", 16827, 100, "Physical", "(Critical)"))
+    log(hit("Claw", 16827, 110, "Physical", "(Critical)"))
+    Advance(0.5)
+    local c1, c2 = a.active[1], a.active[2]
+    assertEq(c1.besideLines, false, "clear of the lines: not flipped beside them")
+    assertEq(c1.anchor, BT:AreaJustify(a), "lined up with the lines")
+    assertEq(c1.__pos[2], c1.size, "just above the area's top")
+    assertEq(c2.__pos[2], c1.size + c1.size + 4, "the next one above it")
+    assertEq(c1.__pos[1], BT:AreaEdge(a, BT:AreaJustify(a)), "on the lines' edge")
+    -- a crit box that was never moved starts above the area too
+    local x, y = BT:CritSpot(a)
+    assertEq(x .. "," .. y, "0,30", "crit box: just above the area")
+    BT.db.critSpots = { outgoing = { x = 5, y = -40 } }
+    x, y = BT:CritSpot(a)
+    assertEq(x .. "," .. y, "5,-40", "a moved crit box stays where it was put")
+    BT.db.critSpots = {}
+    BT.db.critsAbove = false
+    clear()
+    log(hit("Claw", 16827, 100, "Physical", "(Critical)"))
+    Advance(0.5)
+    assertEq(a.active[1].__pos[2], -math.floor(BT:AreaHeight(a) / 2), "off: mid-height, as before")
     clear()
 end)()
 

@@ -43,6 +43,7 @@ BT.TEXT_COLORS = {
     crit      = { 1.00, 0.35, 0.10 },   -- your crits, with "Your crits" on (db.critColor)
     healCrit  = { 0.85, 1.00, 0.30 },   -- crit heals, with "Crit heals" on (db.healCritColor)
     inCrit    = { 1.00, 0.20, 0.60 },   -- crits on you, with "Crits on you" on (db.inCritColor)
+    stealth   = { 1.00, 0.85, 0.40 },   -- the "Stealthed" sign (Stealthed tab; the notifications' color until 1.53.0)
 }
 -- What they start as; db.colors holds the ones you've changed (ApplyColors)
 BT.DEFAULT_COLORS = {}
@@ -99,6 +100,7 @@ local DEFAULTS = {
     critFont = "",            -- crits' own font (one of BT.FONTS' names); "": the same as other lines
     sticky = true,            -- crits pop and hold in place
     critBox = false,          -- crits that hold go to each area's own crit box (critSpots), not the area's middle
+    critsAbove = true,        -- crits that hold sit above their area, clear of its lines (new installs; old saves: false)
     popApart = false,         -- Pop lines that would land on one another move to the nearest free spot
     iconZoom = false,         -- crop icons' edges so their art fills the square
     sizeByHit = false,        -- a big hit shows bigger than the hits before it, a small one smaller
@@ -153,7 +155,10 @@ local DEFAULTS = {
     nDispels = true,          -- "Dispelled Corruption" when you take something off (Cleanse, Purge...)
     nCooldowns = true,        -- "Kick ready" when a spell of yours comes off its cooldown
     nInterrupts = true,       -- "Interrupted Frostbolt" when you stop an enemy's cast
-    nStealth = false,         -- a steady "Stealthed" above the notifications while you're in stealth or prowling
+    nStealth = false,         -- a steady "Stealthed" while you're in stealth or prowling (Stealthed tab)
+    stealthFont = "",         -- its font (one of BT.FONTS' names); "": the crits' font
+    stealthSize = 30,         -- its text size (the crit size it had until 1.53.0: 20 at 150%)
+    stealthClassColor = false, -- in your class's color, not its own (TEXT_COLORS.stealth)
     spellRules = {},          -- spells you hide, recolor or give an icon (Spells tab): { { name =, hide =, color = { r, g, b }, icon =, iconFrom = } }
     soundCrit = false,        -- a sound when you crit
     soundKill = false,        -- a sound on a killing blow
@@ -181,6 +186,7 @@ local DEFAULTS = {
         heal = { x = 0, y = -190 },
     },
     critSpots = {},   -- [area key] = { x =, y = }: a crit box's middle, from its area's top middle (none: the usual spot)
+    stealthSpot = {}, -- { x =, y = }: the Stealthed sign's middle, from the screen's middle (empty: above the notifications)
 }
 BT.DEFAULTS = DEFAULTS
 
@@ -336,6 +342,10 @@ local SPLIT_SETTINGS = {
     curved = { "outCurved", "inCurved" },
 }
 function BT:MoveOldSettings(db)
+    -- Crits above their area (1.53.0) is for new installs: a save from before keeps them where
+    -- they were (an empty table is a new install, before FillDefaults: checked first,
+    -- as the lines below write to it)
+    if db.critsAbove == nil and next(db) ~= nil then db.critsAbove = false end
     -- "Own area for heals" off (until 1.16.0): heals went with damage
     if db.healArea == false then
         db.routeOutHeals = db.routeOutHeals or "outgoing"
