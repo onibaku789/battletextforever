@@ -989,7 +989,10 @@ function BT:OnSpellcast(spellId)
         self.selfHots[name] = { id = id, name = name, at = GetTime(), period = dot.period, school = dot.school }
         dot = nil
     end
-    local key = dot and (dot.heal and self:HelpedKey() or UnitKey("target"))   -- (a heal: on the friend it went to)
+    local key
+    if dot then
+        if dot.heal then key = self:HelpedKey() else key = UnitKey("target") end
+    end
     if key then
         self.dots = self.dots or {}
         self.dots[key] = self.dots[key] or {}
@@ -1770,6 +1773,7 @@ end
 function BT:StartArea(name, id)
     local spell = self.areaSpells[name]
     if not spell then return end
+    if spell.how == "either" and not self:HelpedUnit() then return end
     local now = GetTime()
     local ends = now + spell.time
     local old = self.areaOn and self.areaOn[name]
