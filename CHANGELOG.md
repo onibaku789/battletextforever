@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.50.0
+
+- **Crits can have a color of their own.** New on the Colors tab: turn on **Crits in their own color** and pick the color beside it. Your melee, ability and spell crits then all show in that color instead of white, gold or their school's color, so they stand out even more. It's off by default, so nothing changes until you turn it on. Your pet's crits and your heals keep their usual colors, and so do crits below "Smallest crit" (Text tab). (GitHub #56, thanks to laynetz-prog.)
+
 ## 1.49.5
 
 - **Consecration and Retribution Aura are told apart properly.** 1.49.4 didn't fully fix this. When a mob hit you at the same moment Consecration ticked on it, both Holy hits could show as "Consecration (2 hits)", and the tick on another mob could go missing. Consecration hits each mob once a second, counted from when you cast it. BattleText now uses that: only one Holy hit per mob, on that beat, is Consecration, and anything else is your aura hitting back. With Thorns from a druid on you too, Thorns and the aura now always show as a pair. Checked hit by hit against a real fight log. (Thanks to xSky7.)

@@ -40,6 +40,7 @@ BT.TEXT_COLORS = {
     dispel    = { 0.60, 1.00, 0.85 },
     lowHealth = { 1.00, 0.20, 0.20 },
     lowMana   = { 0.35, 0.60, 1.00 },
+    crit      = { 1.00, 0.35, 0.10 },   -- your crits, with "Crits in their own color" (db.critColor)
 }
 -- What they start as; db.colors holds the ones you've changed (ApplyColors)
 BT.DEFAULT_COLORS = {}
@@ -90,6 +91,7 @@ local DEFAULTS = {
     height = 240,             -- how far a line travels
     outline = "OUTLINE",      -- the outline round normal lines (one of BT.OUTLINES)
     critOutline = "OUTLINE",  -- and round crits
+    critColor = false,        -- your crits in their own color (TEXT_COLORS.crit), not their usual one
     critFont = "",            -- crits' own font (one of BT.FONTS' names); "": the same as other lines
     sticky = true,            -- crits pop and hold in place
     popApart = false,         -- Pop lines that would land on one another move to the nearest free spot

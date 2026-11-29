@@ -569,6 +569,7 @@ function BT:ShowCombat(info)
             if rule and rule.hide then return true end
             if self:BigCrit(info.crit, info.amount) and db.soundCrit then self:PlayAlert("crit") end
             local color = (rule and rule.color) or (info.spell and (self:SchoolColor(info.unit) or C.spell)) or C.melee
+            if mine then color = self:OutCritColor(color, info.crit, info.amount) end
             self:Emit(self:Area("OutDamage"), outPre .. Commas(info.amount) .. outPost .. Partials(info), color, {
                 crit = info.crit,
                 key = (pet and "pet:" or "") .. (info.periodic and "tick:" or "") .. (info.spellId or info.spell or "melee"),

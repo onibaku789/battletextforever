@@ -474,6 +474,13 @@ function BT:BigCrit(crit, n)
     return not (least > 0 and read ~= nil and read < least)
 end
 
+-- The color of a hit of yours: a crit that stands out takes the crit color when
+-- "Crits in their own color" is on (over the school's color and the Spells tab's)
+function BT:OutCritColor(color, crit, n)
+    if self.db.critColor and self:BigCrit(crit, n) then return self.TEXT_COLORS.crit end
+    return color
+end
+
 -- Whether a heal of n is big enough to show (a hidden amount always is)
 function BT:HealShown(n)
     return type(n) ~= "number" or n >= (self.db.minHeal or 0)

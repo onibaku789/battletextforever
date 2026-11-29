@@ -2745,6 +2745,7 @@ function BT:ShowUnitHit(h, what, spell, area)
         local mask = Num(h.school)
         local color = (rule and rule.color) or MASK_COLORS[mask or 1]
             or ((spellName or (mask and mask ~= 1)) and C.spell) or C.melee
+        if not petSwing then color = self:OutCritColor(color, h.crit, h.n) end
         local note = FLAG_NOTES[h.flag or ""]
         note = note and (" |cffb0b0b0(" .. self:HitNote(note) .. ")|r") or ""
         if self:BigCrit(h.crit, h.n) and db.soundCrit then self:PlayAlert("crit") end

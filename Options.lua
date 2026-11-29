@@ -704,12 +704,17 @@ local function BuildLayout(p, refs)
 end
 
 local function BuildColors(p)
-    local rows = math.ceil(#BT.COLOR_CHOICES / 2)
+    -- (one more row under the list: your crits in a color of their own, GitHub #56)
+    local rows = math.ceil(#BT.COLOR_CHOICES / 2) + 1
     local card = Card(p, L["Colors"], 0, 0, PAGE_W, 40 + rows * 26 + 66)
     for i, choice in ipairs(BT.COLOR_CHOICES) do
         local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
         Swatch(card, choice[2], col == 0 and 12 or COL2, -30 - row * 26, choice[1])
     end
+    Setting(card, L["Crits in their own color"], 12, -30 - (rows - 1) * 26 + 2, "critColor",
+        L["Your crits (melee, abilities and spells) show in the color beside, not their usual one. "
+            .. "Your pet's crits, heals and crits below \"Smallest crit\" (Text tab) keep theirs."])
+    Swatch(card, L["Crit color"], COL2, -30 - (rows - 1) * 26, "crit")
     local reset = FlatButton(card, L["Reset colors"], 120)
     reset:SetPoint("TOPLEFT", 12, -36 - rows * 26)
     reset:SetScript("OnClick", function()

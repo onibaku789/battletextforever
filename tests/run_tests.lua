@@ -1815,6 +1815,26 @@ STATE.unit.mobA.guid = "Creature-0-1-2-3-100-00000A"
 clear()
 fire("UNIT_COMBAT", "target", "WOUND", "CRITICAL", 80, 1)
 assertEq(newest().sticky, true, "a crit holds")
+assert(isColor(newest(), C.melee), "a crit keeps its usual color while \"Crits in their own color\" is off")
+-- "Crits in their own color" (GitHub #56): your crits take the crit color, over the school's
+BT.db.critColor = true
+fire("UNIT_COMBAT", "target", "WOUND", "CRITICAL", 81, 1)
+assert(isColor(newest(), C.crit), "a melee crit takes the crit color")
+fire("UNIT_COMBAT", "target", "WOUND", "CRITICAL", 90, 4)
+assert(isColor(newest(), C.crit), "a fire crit too, over the school's color")
+fire("UNIT_COMBAT", "target", "WOUND", "CRITICAL", Secret(91), 4)
+assert(isColor(newest(), C.crit), "a crit the game hides the number of too")
+fire("UNIT_COMBAT", "target", "WOUND", "", 44, 4)
+assert(isColor(newest(), BT:SchoolColor("Fire")), "a hit that isn't a crit keeps its color")
+BT.db.minCrit = 100
+fire("UNIT_COMBAT", "target", "WOUND", "CRITICAL", 82, 1)
+assert(isColor(newest(), C.melee), "a crit below \"Smallest crit\" is a normal line, in its usual color")
+BT.db.minCrit = 0
+BT:ShowCombat({ kind = "damage", fromMe = true, spell = "Moonfire", amount = 112, unit = "Arcane", crit = true })
+assert(isColor(newest(), C.crit), "a crit from a readable log line takes it too")
+BT:ShowCombat({ kind = "damage", fromMe = true, spell = "Moonfire", amount = 113, unit = "Arcane" })
+assert(isColor(newest(), BT:SchoolColor("Arcane")), "and its plain hit keeps the school's color")
+BT.db.critColor = false
 fire("UNIT_COMBAT", "target", "WOUND", "", 44, 4)
 assert(isColor(newest(), BT:SchoolColor("Fire")), "a fire hit is tinted fire")
 fire("UNIT_COMBAT", "target", "WOUND", "", 44, 6)
@@ -4981,7 +5001,7 @@ for _, f in ipairs(ALL_FRAMES) do
         end
     end
 end
-assertEq(switches, 63, "the switches are there")
+assertEq(switches, 64, "the switches are there")
 -- A switch's label is part of it: its click area stretches over the text
 for _, f in ipairs(ALL_FRAMES) do
     if f.isSwitch and f.key and inWindow(f) then
