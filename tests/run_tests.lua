@@ -10649,5 +10649,199 @@ step("crits above their area")
     clear()
 end)()
 
+
+step("deferred hits and readable heals retain their original fight")
+;(function()
+    clear()
+    local keys = { "fight", "lastFight", "fightNumber", "selfHeals", "pendingSelfHeals", "coveredHeals", "fromLog", "fromLogAt", "healCast", "selfHots", "selfAreas", "vigil", "graveWait", "graveHeal", "graveHit", "seq", "flushing", "hiddenSeen", "credits", "readLines", "actTimes", "dryActs", "dryFrom", "started", "startRequested", "actedInFight", "partHeld", "sealWait", "flying", "hands", "swings", "swungAt", "meleeAt", "rangedCastAt", "wandCastAt", "struck", "spellStruck", "recentBlows", "dots", "thrown", "hawks", "unnamed", "fought", "killWatch" }
+    local saved = {}
+    for _, key in ipairs(keys) do saved[key], BT[key] = BT[key], nil end
+    local hadCombat, hadClass, hadGroup, hadPet = COMBAT, STATE.class, STATE.group, STATE.pet
+    local hadWho, hadMob, hadGear, hadCVars = STATE.who, STATE.unit.mob, STATE.equipped, STATE.cvars
+    local hadDB = BT.db
+    BT.db = {}
+    for key, value in pairs(hadDB) do BT.db[key] = value end
+    BT.db.enabled, BT.db.inHeals, BT.db.inOtherHeals = true, true, true
+    BT.db.outDamage, BT.db.outSwings, BT.db.outHeals = true, true, true
+    BT.db.minDamage, BT.db.minHeal = 0, 0
+    BT.db.nCombat, BT.db.nSummary, BT.db.friendPlates = false, false, false
+    BT.db.friendPlatesSet, BT.db.savedPlateCVars = nil, nil
+    COMBAT, STATE.class, STATE.group, STATE.pet = false, "DRUID", false, false
+    STATE.who, STATE.equipped, STATE.cvars = {}, {}, {}
+    for key, value in pairs(hadCVars) do STATE.cvars[key] = value end
+    local function start()
+        COMBAT = true
+        fire("PLAYER_REGEN_DISABLED")
+        return BT.fight
+    end
+    local function stop()
+        COMBAT = false
+        fire("PLAYER_REGEN_ENABLED")
+    end
+    local function heal(n)
+        BT.healCast = { id=5185, name="Healing Touch", at=GetTime() }
+        BT:OnUnitCombat("player", "HEAL", "", n, 8)
+    end
+    local first = start()
+    Advance(2)
+    heal(120)
+    stop()
+    Advance(0.3)
+    assertEq(first.heal, 120, "a delayed final heal belongs to the fight that ended")
+    assertEq(BT.lastFight, first, "a fight with only a delayed heal is retained")
+    assertEq(first.secs, 2, "waiting does not extend combat duration")
+    assertEq(first.spells["heal:Healing Touch"].total, 120, "spell breakdown includes the final heal")
+
+    local older = start()
+    heal(121)
+    stop()
+    Advance(0.05)
+    local newer = start()
+    BT:CountFight("damage", 15)
+    stop()
+    Advance(0.3)
+    assertEq(older.heal, 121, "the original fight owns its pending heal")
+    assertEq(newer.heal, 0, "a later fight never receives an earlier heal")
+    assertEq(BT.lastFight, newer, "late completion cannot replace a newer last fight")
+
+    heal(122)
+    local nextFight = start()
+    Advance(0.3)
+    assertEq(nextFight.heal, 0, "an out-of-combat heal never migrates into a new fight")
+    stop()
+
+    STATE.unit.mob = { enemy=true, guid="Creature-0-1-2-3-4-000099", target="player" }
+    STATE.who.target = "mob"
+    local queued = start()
+    BT:OnUnitHit("target", "WOUND", "", 42, 1)
+    assert(BT.seq and #BT.seq > 0, "hit waits for frame resolution")
+    stop()
+    Advance(2)
+    assertEq(queued.damage, 42, "a queued final hit remains in its original fight")
+    assertEq(BT.lastFight, queued, "queued damage reaches the last-fight view")
+
+    local held = start()
+    local h = { hit=true, unit="target", key="Creature-0-1-2-3-4-000099", time=GetTime(),
+        kind="damage", amount=17, n=17, school=1, fight=held }
+    assertEq(BT:HoldFirstPart(h, {name="Heroic Strike", id=78}, {h}, 1, 1, 1), true, "hit waits for second part")
+    stop()
+    Advance(0.4)
+    assertEq(held.damage, 17, "a held final hit remains in its original fight")
+    assertEq(held.spells["damage:Heroic Strike"].total, 17, "held damage reaches the spell breakdown")
+    assertEq(held.pending, 0, "all pending work is released")
+
+    local function fresh()
+        if COMBAT then stop() end
+        Advance(1)
+        BT.selfHeals, BT.pendingSelfHeals, BT.fromLog, BT.fromLogAt = nil, nil, nil, nil
+        BT.healCast = nil
+    end
+    local function logged(n, name, over)
+        BT:ShowCombat({kind="heal", amount=n, overheal=over, fromMe=true, toMe=true,
+            spell=name or "Healing Touch", spellId=5185})
+    end
+
+    fresh()
+    local confirmed = start()
+    heal(130)
+    stop()
+    Advance(0.05)
+    logged(130)
+    Advance(0.3)
+    assertEq(confirmed.heal, 130, "a late readable confirmation counts in the closed fight")
+    assertEq(BT.lastFight, confirmed, "a readable final heal retains the closed fight")
+    assertEq(confirmed.pending, 0, "a confirmed heal releases its pending work")
+
+    fresh()
+    local previous = start()
+    heal(131)
+    stop()
+    Advance(0.05)
+    local current = start()
+    logged(131)
+    Advance(0.3)
+    assertEq(previous.heal, 131, "readable confirmation keeps the previous fight's ownership")
+    assertEq(current.heal, 0, "the next fight does not receive the readable confirmation")
+    stop()
+
+    fresh()
+    heal(132)
+    Advance(0.05)
+    local afterIdle = start()
+    logged(132)
+    Advance(0.3)
+    assertEq(afterIdle.heal, 0, "a readable confirmation of an idle heal stays outside combat")
+    stop()
+
+    fresh()
+    local equalFirst = start()
+    heal(140)
+    stop()
+    Advance(0.05)
+    local equalSecond = start()
+    heal(140)
+    logged(140, "First Heal")
+    logged(140, "Second Heal")
+    Advance(0.3)
+    assertEq(equalFirst.heal, 140, "same-sized pending heals match one confirmation each")
+    assertEq(equalSecond.heal, 140, "the second same-sized heal retains its own fight")
+    assertEq(equalFirst.spells["heal:First Heal"].total, 140, "first same-sized confirmation keeps its name")
+    assertEq(equalSecond.spells["heal:Second Heal"].total, 140, "second same-sized confirmation keeps its name")
+    assertEq(#BT.pendingSelfHeals, 0, "confirmed pending heals are removed")
+    stop()
+
+    fresh()
+    local logFirst = start()
+    logged(145)
+    heal(145)
+    stop()
+    Advance(0.05)
+    local unitFirst = start()
+    heal(145)
+    logged(145)
+    Advance(0.3)
+    assertEq(logFirst.heal, 145, "a log-first heal cannot claim a later identical confirmation")
+    assertEq(unitFirst.heal, 145, "the later identical heal gets its own readable confirmation")
+    stop()
+
+    fresh()
+    local reverseFirst = start()
+    heal(150)
+    stop()
+    Advance(0.05)
+    local reverseSecond = start()
+    heal(160)
+    logged(160)
+    logged(150)
+    Advance(0.3)
+    assertEq(reverseFirst.heal, 150, "different amounts match their own pending events")
+    assertEq(reverseSecond.heal, 160, "reversed confirmations preserve ownership")
+    stop()
+
+    fresh()
+    local overhealed = start()
+    heal(160)
+    stop()
+    logged(120, "Healing Touch", 40)
+    Advance(0.3)
+    assertEq(overhealed.heal, 120, "the readable effective amount matches a full UNIT_COMBAT amount")
+
+    fresh()
+    local hidden = start()
+    heal(Secret(170))
+    stop()
+    logged(170)
+    Advance(0.3)
+    assertEq(hidden.heal, 170, "a readable confirmation can supply a hidden pending amount")
+
+    if COMBAT then COMBAT = false fire("PLAYER_REGEN_ENABLED") end
+    clear()
+    assertClean("after deferred-fight-totals")
+    for _, key in ipairs(keys) do BT[key] = saved[key] end
+    COMBAT, STATE.class, STATE.group, STATE.pet = hadCombat, hadClass, hadGroup, hadPet
+    STATE.who, STATE.unit.mob, STATE.equipped, STATE.cvars = hadWho, hadMob, hadGear, hadCVars
+    BT.db = hadDB
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")
