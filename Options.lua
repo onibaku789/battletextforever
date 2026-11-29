@@ -317,8 +317,9 @@ function BT:ConfirmResetAll()
         or L["every setting back to how it started"]
     self:Confirm((L["Put %s? Colors, places and your Spells list too."]):format(what),
         L["Reset all"], function()
-            BT:ResetAll()
-            Print(L["every setting is back to how it started."])
+            if BT:ResetAll() ~= false then
+                Print(L["every setting is back to how it started."])
+            end
         end)
 end
 

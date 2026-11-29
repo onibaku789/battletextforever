@@ -52,7 +52,25 @@ function BT:OwnSettings()
     return BattleTextForeverCharDB ~= nil and BattleTextForeverCharDB.own == true
 end
 
+-- Settings can own protected game CVars. Keep the profile and its saved
+-- originals together until combat ends, then replay changes in request order.
+function BT:DeferSettingsChange(method, value)
+    if not InCombatLockdown() then return false end
+    self.pendingSettings = self.pendingSettings or {}
+    self.pendingSettings[#self.pendingSettings + 1] = { method = method, value = value }
+    Print(L["settings will change when this fight ends."])
+    return true
+end
+
+function BT:ApplyPendingSettings()
+    if InCombatLockdown() then return end
+    local pending = self.pendingSettings
+    self.pendingSettings = nil
+    for _, change in ipairs(pending or {}) do self[change.method](self, change.value) end
+end
+
 function BT:SetOwnSettings(on)
+    if self:DeferSettingsChange("SetOwnSettings", on) then return false end
     if on == self:OwnSettings() then return end
     self:ApplyBlizzardText(true)   -- put the game's numbers back while the settings change hands
     self:ApplyFriendPlates(true)
@@ -81,6 +99,7 @@ end
 -- options, the areas' places, the colors, the Spells list, and what was learned in fights.
 -- The game's own numbers are put back first, as they were before BattleText hid them.
 function BT:ResetAll()
+    if self:DeferSettingsChange("ResetAll") then return false end
     self:ApplyBlizzardText(true)
     self:ApplyFriendPlates(true)
     local db = self.db
@@ -847,6 +866,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if BT.db.nCombat then BT:Notify(L["-Combat"], BT.TEXT_COLORS.notify) end
         BT:FightSummary()
+        BT:ApplyPendingSettings()
         BT:ScanShield()   -- your buffs can be read again: what changed during the fight
         BT:ForgetOldDots()
         if BT.startPending then
