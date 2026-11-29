@@ -52,8 +52,6 @@ function BT:OwnSettings()
     return BattleTextForeverCharDB ~= nil and BattleTextForeverCharDB.own == true
 end
 
--- Settings can own protected game CVars. Keep the profile and its saved
--- originals together until combat ends, then replay changes in request order.
 function BT:DeferSettingsChange(method, value)
     if not InCombatLockdown() then return false end
     self.pendingSettings = self.pendingSettings or {}
