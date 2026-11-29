@@ -770,7 +770,7 @@ function BT:OnSpellSent(target, spellId)
         name = ok and Str(n) or nil
     end
     self:NoteHelpfulCast(id, name)   -- (as the key is pressed: before the heal can land)
-    local unit
+    local unit, ambiguousName
     local hidden = IsSecret(target)   -- (the game hides the name, or every unit's name it could be)
     local who = Str(target)
     local shape = hidden and "hidden" or nil   -- (what the name looked like, for the debug log)
@@ -779,6 +779,8 @@ function BT:OnSpellSent(target, spellId)
         local plain = who:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         local short = (plain:match("^([^%-]+)%-") or plain):lower()
         local isGUID = plain:match("^%a+%-%d+%-") ~= nil
+        local qualified = plain:find("-", 1, true) ~= nil
+        local shortUnit
         shape = isGUID and "a GUID" or (plain:find("-", 1, true) and "a name-realm" or "a name")
         for _, u in ipairs(SENT_UNITS) do
             if Flag(UnitExists, u) then
@@ -793,15 +795,23 @@ function BT:OnSpellSent(target, spellId)
                     if n then
                         local full = (realm and realm ~= "") and (n .. "-" .. realm) or n
                         local nShort = (n:match("^([^%-]+)%-") or n):lower()
-                        if n == plain or full == plain or nShort == short then unit = u break end
+                        if qualified then
+                            if n == plain or full == plain then unit = u break end
+                        end
+                        local knownRealm = (realm and realm ~= "") or n:find("-", 1, true)
+                        if nShort == short and (not qualified or not knownRealm) then
+                            if shortUnit and not Flag(UnitIsUnit, shortUnit, u) then ambiguousName = true end
+                            shortUnit = shortUnit or u
+                        end
                     end
                 end
             end
         end
+        if not unit and not ambiguousName then unit = shortUnit end
     end
     local mouse = CanHelp("mouseover") and not Flag(UnitIsUnit, "mouseover", "player")
     local friendTargeted = Flag(UnitExists, "target") and CanHelp("target")
-    if not unit then
+    if not unit and not ambiguousName then
         -- Not known by its name: in a dungeon the game hides the names (GitHub #29, 1.38.1), and in
         -- the open world a player's SENT names matched no one either (1.38.2: "no name match" on
         -- every cast, even on themselves). A friend under the mouse while your target isn't one is
