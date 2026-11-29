@@ -10649,5 +10649,92 @@ step("crits above their area")
     clear()
 end)()
 
+step("settings changes wait for combat and the profile switch shows the active settings")
+;(function()
+    clear()
+    assertEq(COMBAT, false, "settings regression starts outside combat")
+    local blocked = #BLOCKED
+    local savedShared, savedChar, savedDB = BattleTextForeverDB, BattleTextForeverCharDB, BT.db
+    local savedClass, savedCVars = STATE.class, STATE.cvars
+    local savedFight, savedLastFight = BT.fight, BT.lastFight
+    local savedSchools, savedSeen = BT.spellSchool, BT.schoolSeen
+    local savedPending = BT.pendingSettings
+    STATE.cvars = {}
+    for key, value in pairs(savedCVars) do STATE.cvars[key] = value end
+    BattleTextForeverDB, BattleTextForeverCharDB = {}, {}
+    BT.fight, BT.pendingSettings = nil, nil
+    fire("ADDON_LOADED", ADDON)
+    STATE.class = "PRIEST"
+    STATE.cvars.nameplateShowFriendlyPlayers = "0"
+    STATE.cvars.nameplateShowOnlyNameForFriendlyPlayerUnits = "0"
+    BT.db.friendPlates, BT.db.outHeals = true, true
+    BT:ApplySettings()
+    assertEq(STATE.cvars.nameplateShowFriendlyPlayers, "1", "addon enabled friendly names")
+    BT.db.fontSize = 39
+    COMBAT = true
+    BT:ResetAll()
+    assertEq(BT.db.fontSize, 39, "reset waits for protected restoration")
+    assertEq(BT.db.savedPlateCVars.nameplateShowFriendlyPlayers, "0", "original value survives combat")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT.db.fontSize, BT.DEFAULTS.fontSize, "reset completes after combat")
+    BT.db.friendPlates = false
+    BT:ApplyFriendPlates()
+    assertEq(STATE.cvars.nameplateShowFriendlyPlayers, "0", "original setting can still be restored")
+    COMBAT = true
+    BT:SetOwnSettings(true)
+    BT:ResetAll()
+    BT:SetOwnSettings(false)
+    assertEq(BT:OwnSettings(), false, "profile changes wait too")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    assertEq(BT:OwnSettings(), false, "queued changes preserve request order")
+    assertEq(BattleTextForeverCharDB.settings.fontSize, BT.DEFAULTS.fontSize, "reset affected the queued character profile")
+
+    BT.db.fontSize = 22
+    if not BT.config then BT:BuildConfig() end
+    BT:RefreshConfig()
+    local shared = BT.db
+    local own = BT.config.ownSwitch
+    local font
+    for _, frame in ipairs(ALL_FRAMES) do
+        if frame.key == "fontSize" and inWindow(frame) then font = frame break end
+    end
+    assert(font, "font size slider exists")
+    assertEq(own:IsOn(), false, "the profile switch begins on shared settings")
+    COMBAT = true
+    own.__scripts.OnClick(own)
+    assertEq(own:IsOn(), BT:OwnSettings(), "the profile switch shows the active profile while queued")
+    assertEq(own:IsOn(), false, "the pending character profile is not shown as active")
+    own.__scripts.OnClick(own)
+    assertEq(own:IsOn(), false, "repeated requests keep the active profile visible")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    BT:RefreshConfig()
+    assertEq(own:IsOn(), true, "the profile switch updates when the queued change completes")
+    assertEq(BT:OwnSettings(), true, "repeated clicks do not undo the queued switch")
+    font:SetValue(30)
+    assertEq(BT.db.fontSize, 30, "the slider edits the selected character profile")
+    assertEq(shared.fontSize, 22, "character-only edits leave shared settings intact")
+    COMBAT = true
+    own.__scripts.OnClick(own)
+    assertEq(own:IsOn(), true, "returning to shared settings still shows the active character profile")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    BT:RefreshConfig()
+    assertEq(own:IsOn(), false, "the switch shows shared settings after the request completes")
+    assertEq(BT.db.fontSize, 22, "the shared font was preserved")
+    assertEq(BT.pendingSettings, nil, "the settings queue is drained")
+    assertEq(#BLOCKED, blocked, "no protected action in combat")
+    clear()
+    BattleTextForeverDB, BattleTextForeverCharDB, BT.db = savedShared, savedChar, savedDB
+    STATE.class, STATE.cvars = savedClass, savedCVars
+    BT.fight, BT.lastFight = savedFight, savedLastFight
+    BT.spellSchool, BT.schoolSeen, BT.pendingSettings = savedSchools, savedSeen, savedPending
+    BT:ApplySettings()
+    BT:RefreshConfig()
+    assertClean("after the deferred settings regression")
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")
