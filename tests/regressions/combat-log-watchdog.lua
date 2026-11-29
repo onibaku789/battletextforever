@@ -26,11 +26,17 @@ fire("PLAYER_ENTERING_WORLD")
 BT.hiddenSeen, BT.started = true, true
 COMBAT = true
 for i=1,12 do
-    BT:OnCombatLogMessage("unparsed but fresh", nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+    BT:OnCombatLogMessage("Your Fireball hit Target 10 Fire.", nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
     BT:NoteAction(GetTime())
+    eq(BT.started, true, "parsed live data prevents a false outage")
     Advance(3)
 end
 eq(BT.started, true, "fresh readable lines prevent false outage")
+for _, line in ipairs({ "unparsed but fresh", Secret("hidden live data") }) do
+    BT.dryActs, BT.dryFrom = 7, GetTime()-30
+    BT:OnCombatLogMessage(line, nil, nil, nil, Enum.CombatLogMessageOrder.Newest)
+    eq(BT.dryActs, 0, "unparsed and hidden live data reset the gap too")
+end
 BT.dryActs, BT.dryFrom = 7, GetTime()-30
 BT:OnCombatLogMessage("old", nil, nil, nil, Enum.CombatLogMessageOrder.Oldest)
 eq(BT.dryActs, 7, "history does not prove live flow")
