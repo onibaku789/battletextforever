@@ -351,8 +351,8 @@ local function BuildGeneral(p, refs)
             .. "play at the same volume."] })
     local own = T.LabeledSwitch(card, L["Settings for this character only"], COL2, -82)
     own:SetScript("OnClick", function(self)
-        self:SetOn(not self:IsOn())
-        BT:SetOwnSettings(self:IsOn())
+        BT:SetOwnSettings(not BT:OwnSettings())
+        self:SetOn(BT:OwnSettings())
     end)
     T.Tooltip(own, L["Settings for this character only"],
         L["On: this character has its own settings. The first time, they start as a copy of the shared ones. "
