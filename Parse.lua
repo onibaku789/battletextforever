@@ -422,7 +422,10 @@ function Parser:ParseWords(line)
             end
         end
     end
-    if ambiguous then dest, amount, unit = nil, nil, nil end
+    if ambiguous then
+        if info.kind == "damage" or info.kind == "heal" or info.kind == "energize" then return nil end
+        dest, amount, unit = nil, nil, nil
+    end
     if not dest then dest = after end
     dest = Trim(dest)
     if amount and (info.kind == "damage" or info.kind == "heal" or info.kind == "energize") then
