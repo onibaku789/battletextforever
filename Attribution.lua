@@ -647,12 +647,12 @@ function BT:NoteAction(now)
     self.actTimes = acts
     if acts[#acts] ~= now then acts[#acts + 1] = now end
     while #acts > 8 do table.remove(acts, 1) end
-    if not self.hiddenSeen or not Flag(InCombatLockdown) then return end
+    if not (self.hiddenSeen or self.startRequested) or not Flag(InCombatLockdown) then return end
     self.dryFrom = self.dryFrom or now
     self.dryActs = (self.dryActs or 0) + 1
     if self.dryActs < LINES_DRY_ACTS or now - self.dryFrom < LINES_DRY_TIME then return end
     if self.db.debug then self:Record("LINES STOPPED: no line for " .. self.dryActs .. " casts and swings") end
-    self.hiddenSeen, self.dryActs, self.dryFrom = nil, 0, nil
+    self.hiddenSeen, self.startRequested, self.dryActs, self.dryFrom = nil, nil, 0, nil
     self.started = nil
     self.actedInFight = true   -- (the button shows when this fight ends: CheckAutoStart)
     self:KeepLogFlowing()
@@ -3068,6 +3068,7 @@ function BT:OnCombatLogMessage(message, _, _, _, order)
     if oldest ~= nil and not IsSecret(order) and order == oldest then return end
     -- Any fresh line proves flow; replayed history does not.
     self.dryActs, self.dryFrom = 0, nil
+    self.startRequested = nil   -- a fresh line confirms the attempt
     if not self.started then
         self.started = true   -- the lines are flowing
         self:UpdateStartButton()
