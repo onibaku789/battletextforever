@@ -11180,6 +11180,18 @@ step("pet heal copies and readable-log coverage")
     Advance(0.3)
     assertEq(count()-before, 1, "an expired covered event cannot consume a new heal")
 
+    Advance(8)
+    BT.fromLog, BT.fromLogAt, BT.selfHeals, BT.coveredHeals = nil, nil, nil, nil
+    BT:ShowCombat({kind="heal", amount=200, toMe=true, srcGUID="Player-other", spell="Other Heal"})
+    BT:OnUnitCombat("player", "HEAL", "", 200, 2)
+    BT:OnUnitCombat("player", "HEAL", "", 211, 2)
+    BT:OnUnitCombat("player", "HEAL", "", 212, 2)
+    before = count()
+    logged(200)
+    BT:OnUnitCombat("player", "HEAL", "", 200, 2)
+    Advance(0.3)
+    assertEq(count()-before, 1, "another player's known copy cannot consume an equal pet log at expiry")
+
     if COMBAT then COMBAT = false fire("PLAYER_REGEN_ENABLED") end
     clear()
     assertClean("after pet-heal-deduplication")
