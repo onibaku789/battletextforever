@@ -259,7 +259,7 @@ function BT:OnLoot(message)
     if not mine then return end
     local link = message:match("(|c[^|]*|Hitem:.-|h.-|h|r)") or message:match("(|Hitem:.-|h.-|h)")
     if not link then return end
-    local count = tonumber(message:match("|h|r?x(%d+)")) or 1
+    local count = tonumber(message:match("|h|rx(%d+)") or message:match("|hx(%d+)")) or 1
     local id = tonumber(link:match("|Hitem:(%d+)"))
     if not self:LootShown(link, id) then return end
     local icon = ""
