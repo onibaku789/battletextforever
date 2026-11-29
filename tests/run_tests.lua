@@ -10729,5 +10729,39 @@ step("plain amounts keep numeric names separate")
     clear()
 end)()
 
+step("layout keyboard capture ends under combat lockdown")
+;(function()
+    clear()
+    local blocked, violations = #BLOCKED, #VIOLATIONS
+    local locked = BT.db.locked
+    BT.db.locked = false
+    BT:SelectArea(BT.areas.outgoing)
+    local keys = BT.nudgeKeys
+    keys.__scripts.OnKeyDown(keys, "UP")
+    assertEq(keys.__propagate, false, "arrow is consumed while editing")
+    COMBAT = true
+    fire("PLAYER_REGEN_DISABLED")
+    assertEq(BT.selectedArea, nil, "selection released")
+    assertEq(keys:IsVisible(), false, "keyboard frame cannot consume combat keys")
+    keys.__scripts.OnKeyDown(keys, "W")
+    assertEq(keys:IsVisible(), false, "late key events keep it hidden")
+    COMBAT = false
+    fire("PLAYER_REGEN_ENABLED")
+    BT:SelectArea(BT.areas.outgoing)
+    assertEq(keys:IsVisible(), true, "editing works after combat")
+    assertEq(keys.__propagate, true, "keys propagate before the next arrow")
+    keys.__scripts.OnKeyDown(keys, "RIGHT")
+    assertEq(keys.__propagate, false, "arrows still move the selected area")
+    BT:SelectArea(nil)
+    assertEq(keys:IsVisible(), false, "deselection hides the keyboard listener")
+    assertEq(keys.__keyboard, false, "keyboard disabled outside combat")
+
+    assertEq(#BLOCKED, blocked, "no protected action in combat")
+    assertEq(#VIOLATIONS, violations, "no game API violations")
+    BT.db.locked = locked
+    BT:ApplyAreas()
+    clear()
+end)()
+
 assertClean("by the end")
 print("ALL TESTS PASSED")
